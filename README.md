@@ -8,6 +8,13 @@
   <b><a href="https://sorryless.fun">sorryless.fun</a></b> · Launch a token on Solana. Nobody takes a cut.
 </p>
 
+<p align="center">
+  <a href="https://explorer.solana.com/address/7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu">Solana Explorer</a> ·
+  <a href="https://solscan.io/account/7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu">Solscan</a> ·
+  <a href="https://verify.osec.io/status/7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu">OtterSec verified ✓</a> ·
+  <a href="https://sorryless.fun/proofs">Proofs</a>
+</p>
+
 Sorryless is a fee-free bonding-curve launchpad whose on-chain program is written in **Lean 4**,
 proven in Lean's kernel, and compiled straight to Solana bytecode (sBPF v3) by
 [lean-svm](https://github.com/aeyakovenko/lean-svm). In Lean, `sorry` is how you skip a proof.
@@ -24,7 +31,9 @@ This program has none.
 | | |
 |---|---|
 | Program build | `build/sorryless.so`: 17,808 bytes, sBPF v3, zero heap, sha256 `f06faba51b70ca310a4dff37e973f338a93a2522669cdfc71438ab8b2c0879e1` (mainnet AMM id compiled in) |
-| Mainnet | program [`7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu`](https://solscan.io/account/7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu), built from this repository (`make onchain` matches); migrates into Lean AMM `AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E` |
+| Mainnet program | `7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu` · [Solana Explorer](https://explorer.solana.com/address/7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu) · [Solscan](https://solscan.io/account/7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu) · [OtterSec verified build](https://verify.osec.io/status/7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu) |
+| IDL | [`idl.json`](idl.json), also on chain in the program-metadata account (`npx @solana-program/program-metadata fetch idl 7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu`) |
+| Lean AMM | migrations go into `AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E` |
 | Devnet | program `ExMzXnDJcaZnm5Tjg9NrT2eaCpAukhTfNvWJ5jUsFeLU`, with its own Lean AMM copy at `7YFp3RDusNHHnHotGLpdpLX8sdEZz5fa57j89e4QR4Ra` |
 | Compute units | InitCurve 5.4k · Buy 5.6k · Sell 4.6k · Migrate 22.6k |
 | Tests | 80 LiteSVM checks against the real SPL Token, Token-2022, ATA and Lean AMM programs, plus an end-to-end run on a local validator |
@@ -81,7 +90,7 @@ together in seven links, and anyone can check each one.
    toolchain by sha256. Its `cargo build-sbf` is `make`, so OtterSec's verified build re-runs every
    proof before it compares hashes. A program with the "verified" mark on Solscan or Solana Explorer was
    built from a public commit of this repository, and that commit's proofs all passed.
-7. **Anyone can compare by hand.** `make onchain PROGRAM=<id> URL=mainnet-beta` dumps the deployed
+7. **Anyone can compare by hand.** `make onchain PROGRAM=<id>` dumps the deployed
    program and checks it byte for byte against a local build of the current commit (trailing account
    padding must be zeros).
 
@@ -148,6 +157,7 @@ verify/                   solana-verify build image (cargo build-sbf → make, s
 packages/sdk              TypeScript: formulas, PDAs, instruction and transaction builders, log parser, theorem table
 apps/worker               Cloudflare Worker (Hono): static app + /api
 apps/web                  Vite + React app
+idl.json                  the program interface (instructions, Curve account, errors), as uploaded on chain
 docs/THEOREMS.md          every theorem with its statement (generated)
 docs/logo.png             the logo; scripts/gen-brand.py makes the favicon, app icons and link preview from it
 ```
@@ -186,9 +196,9 @@ Every deployed version is built from a public commit and carries OtterSec's veri
 ## Check it yourself
 
 ```sh
-solana program show <PROGRAM_ID> --url mainnet-beta     # "Authority:" is the current upgrade authority (or none)
-make onchain PROGRAM=<PROGRAM_ID> URL=mainnet-beta      # deployed bytes == this commit's proven build?
-curl https://verify.osec.io/status/<PROGRAM_ID>         # OtterSec's verified build of this repository
+solana program show 7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu -um   # "Authority:" is the current upgrade authority (or none)
+make onchain PROGRAM=7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu      # deployed bytes == this commit's proven build? (mainnet)
+curl https://verify.osec.io/status/7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu   # OtterSec's verified build of this repository
 ```
 
 The site shows the same on [sorryless.fun/proofs](https://sorryless.fun/proofs): the program id, the

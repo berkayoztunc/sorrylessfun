@@ -3,7 +3,7 @@
 # make proofs     lake build (kernel-checks every theorem)
 # make axioms     fail on sorry / custom axioms
 # make test       LiteSVM tests (tests/) against sorryless.so + vendor/lean_amm.so
-# make onchain PROGRAM=<addr> [URL=…]   deployed bytes == this build?
+# make onchain PROGRAM=<addr> [URL=d|m|…]   deployed bytes == this build? (default: mainnet)
 # make verify-image   solana-verify base image (verify/Dockerfile)
 LAKE ?= lake
 
@@ -24,7 +24,7 @@ test: build/sorryless.so vendor/lean_amm.so
 	cargo run --release --manifest-path tests/Cargo.toml
 
 onchain: build/sorryless.so
-	scripts/onchain.sh $(PROGRAM) $(or $(URL),devnet)
+	scripts/onchain.sh $(PROGRAM) $(or $(URL),m)
 
 verify-image:
 	docker build -t sorryless-verify verify

@@ -5,7 +5,7 @@
 #   scripts/onchain.sh <PROGRAM> [URL]
 set -eu
 P=${1:?usage: scripts/onchain.sh <PROGRAM> [URL]}
-URL=${2:-mainnet-beta}
+URL=${2:-m}  # Solana CLI moniker: m = mainnet, d = devnet
 D=$(mktemp)
 trap 'rm -f "$D"' EXIT
 sha() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi; }

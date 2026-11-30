@@ -8,7 +8,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true },
+  // Workers Logs off: no request logs are stored.
+  "observability": { "enabled": false, "logs": { "enabled": false } },
   // The SPA (apps/web) is served as static assets; only /api/* runs the Worker first.
   "assets": {
     "directory": "../web/dist",
@@ -66,7 +67,7 @@
       ],
       "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveFeed" }] },
       "vars": {
-        "CLUSTER": "mainnet-beta",
+        "CLUSTER": "mainnet",
         // the mainnet program id, set at launch
         "PROGRAM_ID": "7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu",
         "AMM_PROGRAM_ID": "AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E",

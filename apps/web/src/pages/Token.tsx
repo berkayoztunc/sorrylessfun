@@ -21,7 +21,7 @@ import {
 import { api, type Candle, type LiveMessage, type TokenRow, type Trade } from "../api";
 import { useConfig } from "../config";
 import { fmtNum, fmtPrice, short, timeAgo, useLive, usePoll } from "../hooks";
-import { explorerAccount, explorerTx } from "../solana";
+import { explorerAccount, explorerTx, clusterLabel } from "../solana";
 import { ProgressBar, TokenImage } from "../components/bits";
 import { Container, Sheet } from "../components/Layout";
 import { PriceChart } from "../components/Chart";
@@ -167,7 +167,7 @@ function TokenView({ mint }: { mint: PublicKey }) {
         <div className="mx-auto max-w-lg text-center text-on">
           <div className="font-display text-2xl font-semibold">No curve found</div>
           <p className="mt-3 text-sm text-on-2">
-            This mint has no Sorryless curve on {cfg.cluster} (or it was just created — try again in a moment).
+            This mint has no Sorryless curve on {clusterLabel(cfg.cluster)} (or it was just created — try again in a moment).
           </p>
           <Link to="/" className="btn-on mt-6">
             ← All tokens

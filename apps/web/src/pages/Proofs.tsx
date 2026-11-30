@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { THEOREMS, THEOREMS_PROVEN } from "@sorryless/sdk";
 import { api, type ProgramInfo } from "../api";
 import { useConfig } from "../config";
-import { explorerAccount } from "../solana";
+import { clusterLabel, explorerAccount, otterSecStatus, solanaExplorerAccount } from "../solana";
 import { Container, Sheet } from "../components/Layout";
 
 const GITHUB_PLACEHOLDER = "https://github.com/berkayoztunc/sorrylessfun";
@@ -76,16 +76,21 @@ export function Proofs() {
           </pre>
           <dl className="grid content-start gap-6 text-xs">
             <div className="card-2">
-              <dt className="label">Program id · {cfg.cluster}</dt>
-              <dd className="break-all font-mono text-[13px] text-ink">
-                {cfg.programId ? (
-                  <a className="hover:text-accent" href={explorerAccount(cfg.programId, cfg.cluster)} target="_blank" rel="noreferrer">
-                    {cfg.programId}
+              <dt className="label">Program id · {clusterLabel(cfg.cluster)}</dt>
+              <dd className="break-all font-mono text-[13px] text-ink">{cfg.programId || "not configured"}</dd>
+              {cfg.programId && (
+                <dd className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
+                  <a className="text-accent hover:underline" href={solanaExplorerAccount(cfg.programId, cfg.cluster)} target="_blank" rel="noreferrer">
+                    Solana Explorer ↗
                   </a>
-                ) : (
-                  "not configured"
-                )}
-              </dd>
+                  <a className="text-accent hover:underline" href={explorerAccount(cfg.programId, cfg.cluster)} target="_blank" rel="noreferrer">
+                    Solscan ↗
+                  </a>
+                  <a className="text-accent hover:underline" href={otterSecStatus(cfg.programId)} target="_blank" rel="noreferrer">
+                    OtterSec verified build ↗
+                  </a>
+                </dd>
+              )}
             </div>
             <div className="card-2">
               <dt className="label">Build sha256 (reproducible)</dt>

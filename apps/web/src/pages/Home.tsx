@@ -6,7 +6,7 @@ import { ProgressBar, StatusBadge, TokenCard, TokenImage, Spinner } from "../com
 import { Container, Sheet } from "../components/Layout";
 import { fmtNum, short, timeAgo, useLive } from "../hooks";
 import { useConfig } from "../config";
-import { explorerAccount } from "../solana";
+import { clusterLabel, explorerAccount } from "../solana";
 
 const SORTS = [
   { id: "new", label: "New" },
@@ -124,7 +124,7 @@ export function Home() {
           <div>
             <div className="text-xs text-on-3">network</div>
             <div className="mt-1.5 flex items-center gap-2 text-[17px] text-on">
-              <span className="inline-block h-2 w-2 rounded-full bg-ok" /> {cfg.cluster}
+              <span className="inline-block h-2 w-2 rounded-full bg-ok" /> {clusterLabel(cfg.cluster)}
             </div>
             <div className="mt-1 text-[11px] text-on-3">live</div>
           </div>

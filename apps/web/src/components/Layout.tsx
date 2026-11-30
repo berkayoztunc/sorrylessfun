@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet } from "react-router-dom";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { useConfig } from "../config";
 import { useTheme } from "../theme";
+import { clusterLabel, explorerAccount, otterSecStatus, solanaExplorerAccount } from "../solana";
 import { LOGO_PATH, LOGO_VIEWBOX } from "../logo-path";
 
 const nav = [
@@ -119,7 +120,18 @@ export function Layout({ configError }: { configError: string | null }) {
               No fee on the curve, no fee on the pool, no config account. The program is written in Lean 4, every instruction is
               proven with no <code className="font-mono">sorry</code>, and lean-svm compiles it to Solana bytecode.
             </p>
-            {testnet && <p className="mt-3 text-xs text-on-3">Running on {cfg.cluster}. Tokens here have no value.</p>}
+            {testnet && <p className="mt-3 text-xs text-on-3">Running on {clusterLabel(cfg.cluster)}. Tokens here have no value.</p>}
+            {cfg.programId && (
+              <div className="mt-6">
+                <span className="eyebrow-on">▸ Program · {clusterLabel(cfg.cluster)}</span>
+                <div className="mt-2 break-all font-mono text-xs text-on">{cfg.programId}</div>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                  <a href={solanaExplorerAccount(cfg.programId, cfg.cluster)} target="_blank" rel="noreferrer" className="text-on-2 hover:text-on">Solana Explorer ↗</a>
+                  <a href={explorerAccount(cfg.programId, cfg.cluster)} target="_blank" rel="noreferrer" className="text-on-2 hover:text-on">Solscan ↗</a>
+                  <a href={otterSecStatus(cfg.programId)} target="_blank" rel="noreferrer" className="text-on-2 hover:text-on">OtterSec verified build ↗</a>
+                </div>
+              </div>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-x-12 gap-y-2 text-sm">
             <span className="eyebrow-on col-span-2 mb-1">▸ Explore</span>

@@ -79,3 +79,15 @@ export function explorerTx(sig: string, cluster: string): string {
 export function explorerAccount(addr: string, cluster: string): string {
   return `https://solscan.io/account/${addr}${cluster === "mainnet-beta" || cluster === "mainnet" ? "" : `?cluster=${cluster}`}`;
 }
+/** The same account on the Solana Explorer (explorer.solana.com). */
+export function solanaExplorerAccount(addr: string, cluster: string): string {
+  return `https://explorer.solana.com/address/${addr}${cluster === "mainnet-beta" || cluster === "mainnet" ? "" : `?cluster=${cluster}`}`;
+}
+/** OtterSec's verified-build status of a program. */
+export function otterSecStatus(programId: string): string {
+  return `https://verify.osec.io/status/${programId}`;
+}
+/** "mainnet-beta" is the RPC moniker; people say "mainnet". */
+export function clusterLabel(cluster: string): string {
+  return cluster === "mainnet-beta" ? "mainnet" : cluster;
+}

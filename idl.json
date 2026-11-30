@@ -1,0 +1,134 @@
+{
+  "address": "7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu",
+  "metadata": {
+    "name": "sorryless",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Fee-free bonding-curve launchpad, written and proven in Lean 4 (no sorry), compiled to sBPF v3 by lean-svm. Migrates at 85 SOL into a 0%-fee Lean AMM pool with the LP burned.",
+    "repository": "https://github.com/berkayoztunc/sorrylessfun"
+  },
+  "docs": [
+    "Not an Anchor program: instructions are tagged by a 1-byte opcode, the curve account by the 8-byte magic \"LEANBC01\".",
+    "Events are emitted with sol_log_64(op, a, b, c, d): op 1 buy / 2 sell (sol, tokens, realSol, sold), op 3 migrate (lpTokens, realSol, lpBurned)."
+  ],
+  "instructions": [
+    {
+      "name": "init_curve",
+      "docs": [
+        "Opens a curve for a Token-2022 mint whose mint authority is already the curve PDA, with supply 0, no freeze authority, 6 decimals and only the metadata extensions."
+      ],
+      "discriminator": [0],
+      "accounts": [
+        { "name": "creator", "writable": true, "signer": true },
+        {
+          "name": "curve",
+          "writable": true,
+          "pda": { "seeds": [{ "kind": "const", "value": [99, 117, 114, 118] }, { "kind": "account", "path": "mint" }] }
+        },
+        { "name": "mint" },
+        { "name": "system_program", "address": "11111111111111111111111111111111" },
+        { "name": "token_2022_program", "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" }
+      ],
+      "args": [{ "name": "bump", "type": "u8" }]
+    },
+    {
+      "name": "buy",
+      "docs": [
+        "Mints tokens for SOL. Takes at most lamports_in, clamped so real SOL never passes 85 SOL; fails if fewer than min_tokens_out."
+      ],
+      "discriminator": [1],
+      "accounts": [
+        { "name": "buyer", "writable": true, "signer": true },
+        {
+          "name": "curve",
+          "writable": true,
+          "pda": { "seeds": [{ "kind": "const", "value": [99, 117, 114, 118] }, { "kind": "account", "path": "mint" }] }
+        },
+        { "name": "mint", "writable": true },
+        { "name": "buyer_token_account", "writable": true },
+        { "name": "token_2022_program", "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" },
+        { "name": "system_program", "address": "11111111111111111111111111111111" }
+      ],
+      "args": [
+        { "name": "lamports_in", "type": "u64" },
+        { "name": "min_tokens_out", "type": "u64" }
+      ]
+    },
+    {
+      "name": "sell",
+      "docs": ["Burns tokens_in and pays SOL from the curve; fails if less than min_lamports_out."],
+      "discriminator": [2],
+      "accounts": [
+        { "name": "seller", "writable": true, "signer": true },
+        {
+          "name": "curve",
+          "writable": true,
+          "pda": { "seeds": [{ "kind": "const", "value": [99, 117, 114, 118] }, { "kind": "account", "path": "mint" }] }
+        },
+        { "name": "mint", "writable": true },
+        { "name": "seller_token_account", "writable": true },
+        { "name": "token_2022_program", "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" }
+      ],
+      "args": [
+        { "name": "tokens_in", "type": "u64" },
+        { "name": "min_lamports_out", "type": "u64" }
+      ]
+    },
+    {
+      "name": "migrate",
+      "docs": [
+        "Permissionless once real SOL = 85 SOL: mints the pool's share at the curve's last price, removes the mint authority, opens a 0%-fee Lean AMM pool, deposits both sides and burns every LP token."
+      ],
+      "discriminator": [3],
+      "accounts": [
+        { "name": "cranker", "writable": true, "signer": true },
+        {
+          "name": "curve",
+          "writable": true,
+          "pda": { "seeds": [{ "kind": "const", "value": [99, 117, 114, 118] }, { "kind": "account", "path": "mint" }] }
+        },
+        { "name": "mint", "writable": true },
+        { "name": "wsol_mint", "address": "So11111111111111111111111111111111111111112" },
+        { "name": "curve_token_account", "writable": true },
+        { "name": "curve_wsol_account", "writable": true },
+        { "name": "curve_lp_account", "writable": true },
+        { "name": "pool", "writable": true, "signer": true },
+        { "name": "amm_authority", "writable": true },
+        { "name": "pool_vault_a", "writable": true },
+        { "name": "pool_vault_b", "writable": true },
+        { "name": "lp_mint", "writable": true },
+        { "name": "system_program", "address": "11111111111111111111111111111111" },
+        { "name": "token_program", "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" },
+        { "name": "token_2022_program", "address": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" },
+        { "name": "lean_amm_program", "address": "AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E" }
+      ],
+      "args": [{ "name": "amm_auth_bump", "type": "u8" }]
+    }
+  ],
+  "accounts": [{ "name": "Curve", "discriminator": [76, 69, 65, 78, 66, 67, 48, 49] }],
+  "errors": [
+    { "code": 1, "name": "CurveComplete", "msg": "The curve is complete: no more trading, it can be migrated" },
+    { "code": 2, "name": "Slippage", "msg": "Fewer tokens or lamports than the minimum asked" },
+    { "code": 3, "name": "NotComplete", "msg": "The curve is not complete: it cannot migrate yet" },
+    { "code": 4, "name": "Migrated", "msg": "The curve has migrated: trade on the Lean AMM pool" }
+  ],
+  "types": [
+    {
+      "name": "Curve",
+      "docs": ["128 bytes at PDA [\"curv\", mint]. Virtual reserves are V0 + real_sol and T0 - sold."],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "status", "docs": ["1 trading, 2 migrated"], "type": "u8" },
+          { "name": "bump", "type": "u8" },
+          { "name": "padding", "type": { "array": ["u8", 6] } },
+          { "name": "mint", "type": "pubkey" },
+          { "name": "creator", "type": "pubkey" },
+          { "name": "real_sol", "docs": ["lamports taken by the curve, at most 85 SOL"], "type": "u64" },
+          { "name": "sold", "docs": ["token base units sold (6 decimals)"], "type": "u64" },
+          { "name": "pool", "docs": ["Lean AMM pool after migration, zero before"], "type": "pubkey" }
+        ]
+      }
+    }
+  ]
+}
