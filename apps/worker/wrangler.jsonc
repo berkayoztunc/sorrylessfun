@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   // Two deployments of one Worker (static SPA + /api):
-  //   default        devnet staging   `pnpm run deploy`              → sorryless.fun until the mainnet launch
+  //   default        devnet staging   `pnpm run deploy`              → sorryless-devnet.<account>.workers.dev
   //   production     mainnet          `pnpm run deploy:mainnet`      → https://sorryless.fun
   // Bindings and vars are not inherited by an environment, so each one lists its own.
   "name": "sorryless-devnet",
@@ -16,12 +16,6 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*", "/__scheduled"]
   },
-  // Until the mainnet launch the devnet deployment serves the domain. At launch, delete these two
-  // routes and deploy env.production (which has the same ones); a custom domain has one Worker.
-  "routes": [
-    { "pattern": "sorryless.fun", "custom_domain": true },
-    { "pattern": "www.sorryless.fun", "custom_domain": true }
-  ],
   "triggers": { "crons": ["* * * * *"] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveFeed"] }],
 
@@ -74,10 +68,10 @@
       "vars": {
         "CLUSTER": "mainnet-beta",
         // the mainnet program id, set at launch
-        "PROGRAM_ID": "",
+        "PROGRAM_ID": "7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu",
         "AMM_PROGRAM_ID": "AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E",
         // sha256 of build/sorryless.so as deployed
-        "BUILD_SHA256": "",
+        "BUILD_SHA256": "f06faba51b70ca310a4dff37e973f338a93a2522669cdfc71438ab8b2c0879e1",
         "GITHUB_URL": "https://github.com/berkayoztunc/sorrylessfun"
       }
       // Secrets: wrangler secret put HELIUS_RPC_URL --env production (a mainnet RPC URL), HELIUS_WEBHOOK_SECRET

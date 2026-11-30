@@ -18,7 +18,7 @@ This program has none.
 | | |
 |---|---|
 | Program build | `build/sorryless.so`: 17,808 bytes, sBPF v3, zero heap, sha256 `f06faba51b70ca310a4dff37e973f338a93a2522669cdfc71438ab8b2c0879e1` (mainnet AMM id compiled in) |
-| Mainnet | program: *not deployed yet*. Migrates into Lean AMM `AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E` |
+| Mainnet | program [`7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu`](https://solscan.io/account/7LkrYDeF8bdzVgaW3jRoa1ppbd27V4hVF8sZ7e2Z9Dyu), built from this repository (`make onchain` matches); migrates into Lean AMM `AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E` |
 | Devnet | program `ExMzXnDJcaZnm5Tjg9NrT2eaCpAukhTfNvWJ5jUsFeLU`, with its own Lean AMM copy at `7YFp3RDusNHHnHotGLpdpLX8sdEZz5fa57j89e4QR4Ra` |
 | Compute units | InitCurve 5.4k · Buy 5.6k · Sell 4.6k · Migrate 22.6k |
 | Tests | 80 LiteSVM checks against the real SPL Token, Token-2022, ATA and Lean AMM programs, plus an end-to-end run on a local validator |
