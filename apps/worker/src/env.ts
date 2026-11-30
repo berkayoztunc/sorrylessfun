@@ -17,6 +17,8 @@ export interface Env {
   HELIUS_RPC_URL: string;
   /** secret */
   HELIUS_WEBHOOK_SECRET: string;
+  /** secret, optional: the auto-migrate keeper's hot wallet (solana-keygen JSON array). Unset = keeper off. */
+  CRANKER_KEY?: string;
 }
 
 export type AppEnv = { Bindings: Env };

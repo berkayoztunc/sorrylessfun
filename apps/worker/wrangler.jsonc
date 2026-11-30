@@ -42,7 +42,7 @@
     "BUILD_SHA256": "",
     "GITHUB_URL": "https://github.com/berkayoztunc/sorrylessfun"
   },
-  // Secrets (wrangler secret put / .dev.vars): HELIUS_RPC_URL, HELIUS_WEBHOOK_SECRET
+  // Secrets (wrangler secret put / .dev.vars): HELIUS_RPC_URL, HELIUS_WEBHOOK_SECRET, CRANKER_KEY (optional: auto-migrate keeper)
 
   "env": {
     "production": {
@@ -75,7 +75,7 @@
         "BUILD_SHA256": "f06faba51b70ca310a4dff37e973f338a93a2522669cdfc71438ab8b2c0879e1",
         "GITHUB_URL": "https://github.com/berkayoztunc/sorrylessfun"
       }
-      // Secrets: wrangler secret put HELIUS_RPC_URL --env production (a mainnet RPC URL), HELIUS_WEBHOOK_SECRET
+      // Secrets: wrangler secret put HELIUS_RPC_URL --env production (a mainnet RPC URL), HELIUS_WEBHOOK_SECRET, CRANKER_KEY
     }
   }
 }

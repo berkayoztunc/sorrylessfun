@@ -16,6 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@solana/web3.js": "^1.98.4",
     "@sorryless/sdk": "workspace:*",
     "hono": "^4.13.0"
   },

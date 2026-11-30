@@ -5,6 +5,7 @@ import { rpcProxy } from "./rpc";
 import { getMedia, getMeta, postMeta, upload } from "./media";
 import { getToken, listCandles, listTokens, listTrades } from "./tokens";
 import { backfill, handleWebhook, safeEqual } from "./indexer";
+import { keeperInfo, migrateCompleted } from "./migrator";
 import { liveStub } from "./live";
 import { getProgram } from "./program";
 
@@ -62,6 +63,8 @@ app.post("/webhook/helius", async (c) => {
     return c.json({ error: "invalid JSON" }, 400);
   }
   const n = await handleWebhook(c.env, body);
+  // a buy may have completed a curve: migrate it now (after the response)
+  if (n > 0) c.executionCtx.waitUntil(migrateCompleted(c.env).catch((e) => console.error("keeper failed", String(e))));
   return c.json({ ok: true, events: n });
 });
 
@@ -71,6 +74,8 @@ app.get("/live", async (c) => {
 });
 
 app.get("/program", getProgram);
+
+app.get("/keeper", async (c) => c.json(await keeperInfo(c.env)));
 
 app.get("/verify", async (c) => {
   const pid = c.env.PROGRAM_ID;
@@ -100,10 +105,14 @@ export default {
   fetch: app.fetch,
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(
-      backfill(env).then(
-        (r) => r.processed && console.log("backfill", r),
-        (e) => console.error("backfill failed", e),
-      ),
+      backfill(env)
+        .then(
+          (r) => r.processed && console.log("backfill", r),
+          (e) => console.error("backfill failed", e),
+        )
+        // fallback for a missed webhook: migrate whatever is still complete
+        .then(() => migrateCompleted(env))
+        .catch((e) => console.error("keeper failed", String(e))),
     );
   },
 } satisfies ExportedHandler<Env>;
