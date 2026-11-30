@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-theme="blue">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0002fd" />
+    <script>
+      try {
+        var t = localStorage.getItem("sorryless:theme");
+        if (t === "night" || t === "blue") document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <title>Sorryless: launch a token, nobody takes a cut</title>
+    <meta name="description" content="Fee-free token launchpad on Solana. The program is written in Lean 4 and every instruction is proven, with no sorry." />
+    <link rel="canonical" href="https://sorryless.fun/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Sorryless" />
+    <meta property="og:url" content="https://sorryless.fun/" />
+    <meta property="og:title" content="Sorryless: launch a token, nobody takes a cut" />
+    <meta property="og:description" content="0% to launch, 0% to trade, 0% on the pool it graduates to. Every instruction proven in Lean 4, no sorry." />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Sorryless" />
+    <meta name="twitter:description" content="Fee-free Solana launchpad, proven in Lean 4. No sorry." />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

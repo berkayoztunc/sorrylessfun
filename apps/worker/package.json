@@ -1,0 +1,28 @@
+{
+  "name": "@sorryless/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy --env=\"\"",
+    "deploy:mainnet": "wrangler deploy --env production",
+    "dry": "wrangler deploy --env=\"\" --dry-run --outdir .wrangler/dry",
+    "db:migrate:local": "wrangler d1 migrations apply sorryless-devnet --local --env=\"\"",
+    "db:migrate:remote": "wrangler d1 migrations apply sorryless-devnet --remote --env=\"\"",
+    "db:migrate:mainnet": "wrangler d1 migrations apply sorryless --remote --env production",
+    "cf-typegen": "wrangler types",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sorryless/sdk": "workspace:*",
+    "hono": "^4.13.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.169.0"
+  }
+}

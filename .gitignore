@@ -1,0 +1,16 @@
+.lake/
+build/
+target/
+node_modules/
+dist/
+keys/
+.wrangler/
+.dev.vars
+*.log
+.DS_Store
+.local/
+
+# private: deploy/ops tooling and planning notes
+ops/
+idea.md
+docs/PLAN.md

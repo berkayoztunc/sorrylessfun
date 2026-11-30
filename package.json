@@ -1,0 +1,21 @@
+{
+  "name": "sorryless",
+  "private": true,
+  "scripts": {
+    "build:web": "pnpm -C apps/web build",
+    "dev": "pnpm build:web && pnpm -C apps/worker dev",
+    "deploy": "pnpm build:web && pnpm -C apps/worker run deploy",
+    "deploy:mainnet": "pnpm build:web && pnpm -C apps/worker run deploy:mainnet",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "workerd",
+      "bufferutil",
+      "utf-8-validate",
+      "bigint-buffer"
+    ]
+  }
+}

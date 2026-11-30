@@ -1,0 +1,12 @@
+name = "sorryless"
+version = "0.1.0"
+defaultTargets = ["Sorryless"]
+
+# Same lean-svm pin as MidTermDev/lean-amm (Lean 4.36.0) so both programs come from one compiler.
+[[require]]
+name = "lean-svm"
+git = "https://github.com/aeyakovenko/lean-svm"
+rev = "0b534f9df7dbb53c39579a1c89f827b26ae20e42"
+
+[[lean_lib]]
+name = "Sorryless"

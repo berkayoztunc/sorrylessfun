@@ -1,0 +1,5 @@
+# Copy to .dev.vars for `wrangler dev`; in production use `wrangler secret put <NAME>`.
+# Helius RPC endpoint (devnet or mainnet), including the api-key query param.
+HELIUS_RPC_URL="https://devnet.helius-rpc.com/?api-key=YOUR_KEY"
+# Shared secret configured as the webhook's Authorization header in the Helius dashboard.
+HELIUS_WEBHOOK_SECRET="change-me"

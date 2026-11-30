@@ -1,0 +1,20 @@
+#!/bin/sh
+# solana-verify builds through cargo: `cargo … fetch …`, then `cargo build-sbf -- … --manifest-path
+# <repo>/verify/Cargo.toml`. There is nothing to fetch; the build is the Lean program's: `make` at the
+# root of the repository, its output put where solana-verify looks for it (verify/target/deploy).
+set -eu
+case " $* " in *" fetch "*) exit 0 ;; esac
+case " $* " in *" build-sbf "*) ;; *) echo "this image only builds Sorryless (cargo build-sbf)" >&2; exit 1 ;; esac
+manifest=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --manifest-path) manifest=$2; shift ;;
+    --manifest-path=*) manifest=${1#*=} ;;
+  esac
+  shift
+done
+here=$(cd "$(dirname "${manifest:-./Cargo.toml}")" && pwd)
+cd "$here/.."
+make build/sorryless.so
+mkdir -p "$here/target/deploy"
+cp build/sorryless.so "$here/target/deploy/sorryless.so"
