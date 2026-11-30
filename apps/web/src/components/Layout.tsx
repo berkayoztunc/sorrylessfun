@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet } from "react-router-dom";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { useConfig } from "../config";
 import { useTheme } from "../theme";
+import { LOGO_PATH, LOGO_VIEWBOX } from "../logo-path";
 
 const nav = [
   { to: "/", label: "Tokens", end: true },
@@ -10,12 +11,11 @@ const nav = [
   { to: "/proofs", label: "Proofs" },
 ];
 
-/** Sorryless' mark: Lean's end-of-proof tombstone (∎) and a rising curve, in pixels. */
+/** Sorryless' mark: the pixel sad face (no `sorry` here), in the current text colour. */
 export function Logo({ className = "h-7 w-7" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 16 16" className={className} shapeRendering="crispEdges" aria-hidden>
-      <path fill="currentColor" d="M1 2h6v11H1z" />
-      <path fill="currentColor" opacity=".6" d="M9 10h2v2H9zM11 7h2v2h-2zM13 3h2v3h-2z" />
+    <svg viewBox={LOGO_VIEWBOX} className={className} shapeRendering="crispEdges" aria-hidden>
+      <path fill="currentColor" d={LOGO_PATH} />
     </svg>
   );
 }

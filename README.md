@@ -1,6 +1,12 @@
-# Sorryless
+<p align="center">
+  <a href="https://sorryless.fun"><img src="apps/web/public/logo.png" alt="Sorryless" width="140" /></a>
+</p>
 
-**[sorryless.fun](https://sorryless.fun)** · Launch a token on Solana. Nobody takes a cut.
+<h1 align="center">Sorryless</h1>
+
+<p align="center">
+  <b><a href="https://sorryless.fun">sorryless.fun</a></b> · Launch a token on Solana. Nobody takes a cut.
+</p>
 
 Sorryless is a fee-free bonding-curve launchpad whose on-chain program is written in **Lean 4**,
 proven in Lean's kernel, and compiled straight to Solana bytecode (sBPF v3) by
@@ -143,6 +149,7 @@ packages/sdk              TypeScript: formulas, PDAs, instruction and transactio
 apps/worker               Cloudflare Worker (Hono): static app + /api
 apps/web                  Vite + React app
 docs/THEOREMS.md          every theorem with its statement (generated)
+docs/logo.png             the logo; scripts/gen-brand.py makes the favicon, app icons and link preview from it
 ```
 
 ## Build and test
