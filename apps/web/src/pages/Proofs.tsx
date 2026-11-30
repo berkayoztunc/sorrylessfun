@@ -5,7 +5,7 @@ import { useConfig } from "../config";
 import { explorerAccount } from "../solana";
 import { Container, Sheet } from "../components/Layout";
 
-const GITHUB_PLACEHOLDER = "https://github.com/<org>/lean-bondingcurve";
+const GITHUB_PLACEHOLDER = "https://github.com/berkayoztunc/sorrylessfun";
 
 const GROUPS: { file: string; eyebrow: string; title: string; text: string }[] = [
   {

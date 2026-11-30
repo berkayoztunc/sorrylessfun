@@ -45,7 +45,7 @@
     "PROGRAM_ID": "ExMzXnDJcaZnm5Tjg9NrT2eaCpAukhTfNvWJ5jUsFeLU",
     "AMM_PROGRAM_ID": "7YFp3RDusNHHnHotGLpdpLX8sdEZz5fa57j89e4QR4Ra",
     "BUILD_SHA256": "",
-    "GITHUB_URL": ""
+    "GITHUB_URL": "https://github.com/berkayoztunc/sorrylessfun"
   },
   // Secrets (wrangler secret put / .dev.vars): HELIUS_RPC_URL, HELIUS_WEBHOOK_SECRET
 
@@ -60,8 +60,7 @@
         {
           "binding": "DB",
           "database_name": "sorryless",
-          // replace with the id from `wrangler d1 create sorryless`
-          "database_id": "00000000-0000-0000-0000-000000000000",
+          "database_id": "caa355ad-a12b-4420-b4ee-d30165f5bde1",
           "migrations_dir": "migrations"
         }
       ],
@@ -79,7 +78,7 @@
         "AMM_PROGRAM_ID": "AMXwyCL9aEBrbEWdMEi1ro89VCwPhNrQPdeRkGCf9n8E",
         // sha256 of build/sorryless.so as deployed
         "BUILD_SHA256": "",
-        "GITHUB_URL": ""
+        "GITHUB_URL": "https://github.com/berkayoztunc/sorrylessfun"
       }
       // Secrets: wrangler secret put HELIUS_RPC_URL --env production (a mainnet RPC URL), HELIUS_WEBHOOK_SECRET
     }
