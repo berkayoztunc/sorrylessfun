@@ -5,6 +5,8 @@ import { useConfig } from "../config";
 import { useTheme } from "../theme";
 import { clusterLabel, explorerAccount, otterSecStatus, solanaExplorerAccount } from "../solana";
 import { LOGO_PATH, LOGO_VIEWBOX } from "../logo-path";
+import { TermsGate, useTerms } from "./TermsGate";
+import { SettingsMenu } from "./SettingsMenu";
 
 const nav = [
   { to: "/", label: "Tokens", end: true },
@@ -57,6 +59,7 @@ export function Layout({ configError }: { configError: string | null }) {
   const [open, setOpen] = useState(false);
   const testnet = cfg.cluster !== "mainnet-beta" && cfg.cluster !== "mainnet";
   return (
+    <TermsGate>
     <div className="min-h-screen">
       {(configError || !cfg.programId) && (
         <div className="bg-danger px-4 py-2 text-center text-xs text-white">
@@ -85,6 +88,7 @@ export function Layout({ configError }: { configError: string | null }) {
               ))}
             </nav>
             <WalletMultiButton />
+            <SettingsMenu />
             <div className="hidden sm:block">
               <ThemeToggle />
             </div>
@@ -138,6 +142,9 @@ export function Layout({ configError }: { configError: string | null }) {
             <Link to="/" className="text-on-2 hover:text-on">Tokens</Link>
             <Link to="/create" className="text-on-2 hover:text-on">Launch a token</Link>
             <Link to="/proofs" className="text-on-2 hover:text-on">Proofs</Link>
+            <a href="https://leanclient.app" target="_blank" rel="noreferrer" className="text-on-2 hover:text-on">Lean Client ↗</a>
+            <a href="https://amm.leanclient.app" target="_blank" rel="noreferrer" className="text-on-2 hover:text-on">Lean AMM ↗</a>
+            <TermsLink />
             {cfg.githubUrl ? (
               <a href={cfg.githubUrl} target="_blank" rel="noreferrer" className="text-on-2 hover:text-on">Source ↗</a>
             ) : (
@@ -147,5 +154,15 @@ export function Layout({ configError }: { configError: string | null }) {
         </div>
       </footer>
     </div>
+    </TermsGate>
+  );
+}
+
+function TermsLink() {
+  const { openTerms } = useTerms();
+  return (
+    <button onClick={openTerms} className="text-left text-on-2 hover:text-on">
+      Terms of use
+    </button>
   );
 }

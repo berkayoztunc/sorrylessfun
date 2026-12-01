@@ -147,15 +147,16 @@ function TokenView({ mint }: { mint: PublicKey }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [publicKey?.toBase58(), tick]);
 
-  // indexed data
+  // indexed data; after migration the curve trades are history: no need to fetch them
+  const isMigrated = info?.status === "migrated" || !!curve?.migrated;
   usePoll(
     async () => {
-      const [i, t] = await Promise.allSettled([api.token(mintStr), api.trades(mintStr, 50)]);
+      const [i, t] = await Promise.allSettled([api.token(mintStr), isMigrated ? Promise.reject() : api.trades(mintStr, 50)]);
       if (i.status === "fulfilled") setInfo(i.value);
       if (t.status === "fulfilled") setTrades(t.value.items);
     },
     15_000,
-    [mintStr, tick],
+    [mintStr, tick, isMigrated],
   );
   usePoll(
     async () => {
@@ -169,7 +170,7 @@ function TokenView({ mint }: { mint: PublicKey }) {
 
   const onLive = useCallback(
     (m: LiveMessage) => {
-      if (m.type === "trade" && m.trade.mint === mintStr) {
+      if (m.type === "trade" && m.trade.mint === mintStr && !isMigrated) {
         setTrades((t) => (t.some((x) => x.sig === m.trade.sig && x.ix_index === m.trade.ix_index) ? t : [m.trade, ...t].slice(0, 100)));
         // the trade carries the curve state after it: no RPC read needed
         const real = BigInt(m.trade.real_sol_after);
@@ -181,7 +182,7 @@ function TokenView({ mint }: { mint: PublicKey }) {
         refresh();
       }
     },
-    [mintStr, tf, refresh],
+    [mintStr, tf, refresh, isMigrated],
   );
   useLive(onLive, mintStr);
 
@@ -210,7 +211,7 @@ function TokenView({ mint }: { mint: PublicKey }) {
   const creator = curve?.creator.toBase58() ?? info?.creator ?? null;
   const vol = trades.reduce((a, t) => a + Number(t.sol), 0) / 1e9;
   const first = trades.length ? trades[trades.length - 1].price : null;
-  const change = first && price ? (price - first) / first : null;
+  const change = migrated ? sinceMig : first && price ? (price - first) / first : null;
 
   if (curveMissing && !info) {
     return (
@@ -254,7 +255,7 @@ function TokenView({ mint }: { mint: PublicKey }) {
             <div className="mt-2 font-mono text-[34px] leading-none text-on">{fmtPrice(price)}</div>
             {change !== null && (
               <div className={`mt-2 font-mono text-sm ${change >= 0 ? "text-on" : "text-[#ffb4b6]"}`}>
-                {change >= 0 ? "▲" : "▼"} {(Math.abs(change) * 100).toFixed(2)}% <span className="text-on-3">over the last {trades.length} trades</span>
+                {change >= 0 ? "▲" : "▼"} {(Math.abs(change) * 100).toFixed(2)}% <span className="text-on-3">{migrated ? "since migration" : `over the last ${trades.length} trades`}</span>
               </div>
             )}
           </div>
@@ -330,6 +331,7 @@ function TokenView({ mint }: { mint: PublicKey }) {
               <PriceChart candles={candles} seconds={tf.endsWith("s")} />
             </div>
 
+            {!isMigrated && (
             <div className="card">
               <div className="mb-4 flex items-center justify-between">
                 <span className="font-display text-lg font-semibold">Trades</span>
@@ -379,6 +381,7 @@ function TokenView({ mint }: { mint: PublicKey }) {
                 </table>
               </div>
             </div>
+            )}
           </div>
 
           <aside className="space-y-10 lg:sticky lg:top-24 lg:h-fit">

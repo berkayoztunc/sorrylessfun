@@ -9,6 +9,7 @@ import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
 import { api, type AppConfig } from "./api";
 import { ConfigProvider } from "./config";
 import { ThemeProvider } from "./theme";
+import { defaultRpc, rpcUrlError, useSettings } from "./settings";
 import { Layout } from "./components/Layout";
 import { Home } from "./pages/Home";
 import { Create } from "./pages/Create";
@@ -26,6 +27,7 @@ const FALLBACK: AppConfig = {
 function Root() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const settings = useSettings();
   useEffect(() => {
     api.config().then(setConfig, (e) => {
       setError(String(e?.message ?? e));
@@ -35,7 +37,8 @@ function Root() {
   if (!config) {
     return <div className="flex min-h-screen items-center justify-center text-muted">Loading…</div>;
   }
-  const endpoint = `${location.origin}/api/rpc`;
+  // a custom RPC from the settings menu, else our proxy
+  const endpoint = settings.rpc && !rpcUrlError(settings.rpc) ? settings.rpc : defaultRpc();
   return (
     <ThemeProvider>
     <ConfigProvider config={config}>

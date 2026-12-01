@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Keypair } from "@solana/web3.js";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
@@ -29,6 +29,9 @@ export function Create() {
   const [telegram, setTelegram] = useState("");
   const [initialBuy, setInitialBuy] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sig, setSig] = useState<string | null>(null);
@@ -51,7 +54,55 @@ export function Create() {
     if (!["image/png", "image/jpeg", "image/gif", "image/webp"].includes(f.type)) return setError("Image must be PNG, JPEG, GIF or WebP.");
     if (f.size > MAX_IMAGE) return setError("Image must be at most 1 MB.");
     setFile(f);
-    setPreview(URL.createObjectURL(f));
+    setPreview((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return URL.createObjectURL(f);
+    });
+  };
+  const clearFile = () => {
+    setFile(null);
+    setPreview((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return null;
+    });
+    if (fileInput.current) fileInput.current.value = "";
+  };
+
+  // paste an image anywhere on the page
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const f = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith("image/"));
+      if (f) {
+        e.preventDefault();
+        onFile(f);
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+
+  const dropProps = {
+    onDragEnter: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes("Files")) return;
+      e.preventDefault();
+      dragDepth.current++;
+      setDragging(true);
+    },
+    onDragOver: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+    },
+    onDragLeave: () => {
+      dragDepth.current = Math.max(0, dragDepth.current - 1);
+      if (dragDepth.current === 0) setDragging(false);
+    },
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      dragDepth.current = 0;
+      setDragging(false);
+      onFile(e.dataTransfer.files?.[0] ?? null);
+    },
   };
 
   const valid =
@@ -163,16 +214,63 @@ export function Create() {
         </div>
 
         <div>
-          <span className="label">Image (PNG / JPEG / GIF / WebP, ≤ 1 MB)</span>
-          <label className="well flex cursor-pointer items-center gap-4 p-3 transition hover:bg-panel-2">
+          <span className="label">Image</span>
+          <div
+            {...dropProps}
+            role="button"
+            tabIndex={0}
+            onClick={() => fileInput.current?.click()}
+            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), fileInput.current?.click())}
+            className={`relative flex cursor-pointer items-center gap-5 rounded-[14px] border-2 border-dashed p-4 outline-none transition focus-visible:border-accent ${
+              dragging ? "border-accent bg-panel-2" : "border-panel-3 bg-panel hover:border-accent/60 hover:bg-panel-2"
+            }`}
+          >
             {preview ? (
-              <img src={preview} alt="" className="h-16 w-16 rounded-[10px] object-cover" />
+              <img src={preview} alt="" className="h-20 w-20 shrink-0 rounded-[12px] object-cover" />
             ) : (
-              <div className="flex h-16 w-16 items-center justify-center rounded-[10px] bg-sheet text-2xl text-muted">+</div>
+              <div className={`flex h-20 w-20 shrink-0 items-center justify-center rounded-[12px] bg-sheet transition ${dragging ? "text-accent" : "text-muted"}`}>
+                <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M12 16V4m0 0-4 4m4-4 4 4" />
+                  <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+                </svg>
+              </div>
             )}
-            <span className="text-sm text-muted">{file ? file.name : "Choose an image"}</span>
-            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
-          </label>
+            <div className="min-w-0 flex-1">
+              {file ? (
+                <>
+                  <div className="truncate text-sm font-medium text-ink">{file.name}</div>
+                  <div className="mt-0.5 font-mono text-xs text-muted">
+                    {(file.size / 1024).toFixed(0)} KB · click or drop to replace
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-sm font-medium text-ink">{dragging ? "Drop it here" : "Drag & drop an image, or click to browse"}</div>
+                  <div className="mt-0.5 text-xs text-muted">PNG, JPEG, GIF or WebP · up to 1 MB · you can also paste it</div>
+                </>
+              )}
+            </div>
+            {file && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  clearFile();
+                }}
+                className="shrink-0 rounded-full px-3 py-1.5 text-xs text-muted transition hover:bg-sheet hover:text-danger"
+                aria-label="Remove image"
+              >
+                Remove
+              </button>
+            )}
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/png,image/jpeg,image/gif,image/webp"
+              className="hidden"
+              onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+            />
+          </div>
         </div>
 
         <details className="border-t border-line pt-4">

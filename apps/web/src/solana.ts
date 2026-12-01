@@ -1,5 +1,6 @@
-import { Connection, Keypair, Transaction } from "@solana/web3.js";
+import { ComputeBudgetProgram, Connection, Keypair, PACKET_DATA_SIZE, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { explainError } from "@sorryless/sdk";
+import { getSettings } from "./settings";
 
 export interface SignerWallet {
   publicKey: { toBase58(): string } | null;
@@ -17,6 +18,21 @@ export class TxError extends Error {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const CB = ComputeBudgetProgram.programId;
+/** ComputeBudget instruction tags: 2 = SetComputeUnitLimit, 3 = SetComputeUnitPrice. */
+const hasCb = (tx: Transaction, tag: number) => tx.instructions.some((ix) => ix.programId.equals(CB) && ix.data[0] === tag);
+
+/** Prepend `ix` unless the transaction would no longer fit in a packet (then leave it as it is). */
+function tryPrepend(tx: Transaction, ix: TransactionInstruction): boolean {
+  tx.instructions.unshift(ix);
+  try {
+    const sigs = tx.compileMessage().header.numRequiredSignatures;
+    if (tx.serializeMessage().length + 1 + 64 * sigs <= PACKET_DATA_SIZE) return true;
+  } catch {}
+  tx.instructions.shift();
+  return false;
+}
+
 /**
  * Sign (extra keypairs + wallet), simulate, send, and confirm by polling getSignatureStatuses
  * (the RPC proxy has no websocket). Throws TxError with a human-readable message.
@@ -31,13 +47,21 @@ export async function sendAndConfirm(
   if (!wallet.publicKey || !wallet.signTransaction) throw new TxError("Connect a wallet that can sign transactions.");
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   tx.recentBlockhash = blockhash;
-  if (signers.length) tx.partialSign(...signers);
+
+  // priority fee from the settings menu (µ-lamports per compute unit)
+  const priority = getSettings().priorityMicroLamports;
+  const priced = priority > 0 && !hasCb(tx, 3) && tryPrepend(tx, ComputeBudgetProgram.setComputeUnitPrice({ microLamports: priority }));
 
   onStatus?.("Simulating…");
   const sim = await connection.simulateTransaction(tx.compileMessage(), undefined);
   if (sim.value.err) {
     throw new TxError(explainError(sim.value.err, sim.value.logs), sim.value.logs);
   }
+  // with a priority fee, pay for the units the transaction uses (+20%), not the 200k-per-instruction default
+  if (priced && !hasCb(tx, 2) && sim.value.unitsConsumed) {
+    tryPrepend(tx, ComputeBudgetProgram.setComputeUnitLimit({ units: Math.min(1_400_000, Math.ceil(sim.value.unitsConsumed * 1.2) + 1_000) }));
+  }
+  if (signers.length) tx.partialSign(...signers);
 
   onStatus?.("Waiting for wallet…");
   let signed: Transaction;

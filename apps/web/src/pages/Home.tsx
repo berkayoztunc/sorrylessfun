@@ -98,42 +98,67 @@ export function Home() {
     <>
       <Container className="grid items-center gap-12 pb-14 pt-14 lg:grid-cols-[1.2fr_1fr]">
         <div>
-          <div className="eyebrow-on">▸ Fee-free token launchpad on Solana</div>
-          <h1 className="display mt-6 text-[54px] text-on sm:text-[80px]">
+          <Link
+            to="/proofs"
+            className="inline-flex items-center gap-2.5 rounded-full bg-tile py-1.5 pl-2 pr-4 font-pixel text-[11.5px] uppercase tracking-[0.06em] text-on-2 shadow-[inset_0_0_0_1px_var(--on-line)] transition hover:text-on"
+          >
+            <span className="rounded-full bg-on px-2 py-0.5 text-page">Lean 4</span>
+            {THEOREMS_PROVEN} theorems · 0 sorry · {clusterLabel(cfg.cluster)}
+            <span aria-hidden>→</span>
+          </Link>
+          <h1 className="display mt-7 text-[54px] text-on sm:text-[80px]">
             Launch a token.
             <br />
             <span className="text-hl">Nobody takes a cut.</span>
           </h1>
           <p className="mt-7 max-w-xl text-[18px] leading-relaxed text-on-2">
-            One transaction starts a token on a bonding curve written and proven in Lean 4: no fee to launch, none to trade, none on
-            the pool it graduates to at 85 SOL, where the liquidity is locked for ever.
+            One transaction puts your token on a bonding curve that is <span className="text-on">written and proven in Lean 4</span>.
+            No fee to launch, none to trade, none on the pool it graduates to at 85 SOL, where the liquidity is locked for ever.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
-            <Link to="/create" className="btn-on text-[15px]">
+            <Link to="/create" className="btn-on px-6 text-[15px]">
               Launch a token →
             </Link>
             <Link to="/proofs" className="btn-ghost-on text-[15px]">
               Read the proofs
             </Link>
           </div>
+          <ul className="mt-10 grid max-w-xl gap-x-6 gap-y-4 sm:grid-cols-3">
+            {[
+              ["0 SOL", "to launch, only rent"],
+              ["0%", "on every buy and sell"],
+              ["LP burned", "at 85 SOL, on Lean AMM"],
+            ].map(([k, v]) => (
+              <li key={k} className="border-l-2 border-hl pl-3">
+                <div className="font-mono text-[17px] text-on">{k}</div>
+                <div className="mt-0.5 text-[12.5px] text-on-3">{v}</div>
+              </li>
+            ))}
+          </ul>
         </div>
         <PixelCurve featured={[...items].filter((x) => x.status !== "migrated").sort((x, y) => y.progress - x.progress)[0]} />
       </Container>
 
       <Container className="pb-16">
-        <div className="grid grid-cols-2 gap-x-8 gap-y-8 border-t border-on-line pt-8 sm:grid-cols-3 lg:grid-cols-6">
-          <div>
-            <div className="text-xs text-on-3">network</div>
-            <div className="mt-1.5 flex items-center gap-2 text-[17px] text-on">
-              <span className="inline-block h-2 w-2 rounded-full bg-ok" /> {clusterLabel(cfg.cluster)}
-            </div>
-            <div className="mt-1 text-[11px] text-on-3">live</div>
-          </div>
-          <Stat label="program" value={cfg.programId ? short(cfg.programId) : "—"} href={cfg.programId ? explorerAccount(cfg.programId, cfg.cluster) : undefined} />
-          <Stat label="curves" value={String(items.length)} sub={`${items.filter((x) => x.status === "migrated").length} graduated`} />
-          <Stat label="fees" value="0%" sub="curve and pool" />
-          <Stat label="binary" value="17.8 KB" sub="sBPF v3, no heap" />
-          <Stat label="theorems" value={String(THEOREMS_PROVEN)} sub="kernel-checked" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <Stat
+            label="Network"
+            value={
+              <span className="flex items-center gap-2">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok opacity-70" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-ok" />
+                </span>
+                {clusterLabel(cfg.cluster)}
+              </span>
+            }
+            sub="live"
+          />
+          <Stat label="Program" value={cfg.programId ? short(cfg.programId) : "—"} sub="view on Solscan ↗" href={cfg.programId ? explorerAccount(cfg.programId, cfg.cluster) : undefined} />
+          <Stat label="Curves" value={String(items.length)} sub={`${items.filter((x) => x.status === "migrated").length} graduated`} />
+          <Stat label="Fees" value="0%" sub="curve and pool" accent />
+          <Stat label="Binary" value="17.8 KB" sub="sBPF v3, no heap" />
+          <Stat label="Theorems" value={String(THEOREMS_PROVEN)} sub="kernel-checked ↗" to="/proofs" />
         </div>
       </Container>
 
@@ -274,20 +299,44 @@ export function Home() {
   );
 }
 
-function Stat({ label, value, sub, href }: { label: string; value: string; sub?: string; href?: string }) {
-  return (
-    <div>
-      <div className="text-xs text-on-3">{label}</div>
-      {href ? (
-        <a href={href} target="_blank" rel="noreferrer" className="mt-1.5 block font-mono text-[17px] text-on underline decoration-on-line underline-offset-4 hover:decoration-on">
-          {value}
-        </a>
-      ) : (
-        <div className="mt-1.5 font-mono text-[17px] text-on">{value}</div>
-      )}
-      {sub && <div className="mt-1 text-[11px] text-on-3">{sub}</div>}
-    </div>
+function Stat({
+  label,
+  value,
+  sub,
+  href,
+  to,
+  accent,
+}: {
+  label: string;
+  value: React.ReactNode;
+  sub?: string;
+  href?: string;
+  to?: string;
+  accent?: boolean;
+}) {
+  const cls = `group relative block overflow-hidden rounded-[14px] p-4 transition ${
+    accent ? "bg-on text-page" : "bg-tile text-on shadow-[inset_0_0_0_1px_var(--on-line)]"
+  } ${href || to ? "hover:-translate-y-0.5 hover:shadow-[inset_0_0_0_1px_var(--on-2)]" : ""}`;
+  const body = (
+    <>
+      <div className={`font-pixel text-[10.5px] uppercase tracking-[0.08em] ${accent ? "opacity-70" : "text-on-3"}`}>{label}</div>
+      <div className="mt-2.5 truncate font-mono text-[22px] leading-none">{value}</div>
+      {sub && <div className={`mt-2 truncate text-[11.5px] ${accent ? "opacity-70" : "text-on-3 group-hover:text-on-2"}`}>{sub}</div>}
+    </>
   );
+  if (href)
+    return (
+      <a href={href} target="_blank" rel="noreferrer" className={cls}>
+        {body}
+      </a>
+    );
+  if (to)
+    return (
+      <Link to={to} className={cls}>
+        {body}
+      </Link>
+    );
+  return <div className={cls}>{body}</div>;
 }
 
 /** The bonding curve in pixels: one column per 3.4 SOL raised, its height the spot price

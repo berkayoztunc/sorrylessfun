@@ -7,6 +7,36 @@ import { Container, Sheet } from "../components/Layout";
 
 const GITHUB_PLACEHOLDER = "https://github.com/berkayoztunc/sorrylessfun";
 
+const WHY_LEAN: { k: string; title: string; text: string }[] = [
+  {
+    k: "01",
+    title: "One language for code and proof",
+    text: "Lean 4 is a functional programming language and a proof assistant at once. The curve the program runs and the theorems about it are written side by side, about the same definitions: there is no model to drift away from the code.",
+  },
+  {
+    k: "02",
+    title: "A small kernel checks everything",
+    text: "Tactics may search, automate and guess; none of that is trusted. Every proof is reduced to terms that Lean's kernel, a few thousand lines of code, re-checks from first principles.",
+  },
+  {
+    k: "03",
+    title: "No sorry, nothing assumed",
+    text: "In Lean, sorry is how you skip a proof: the file still compiles. Our build fails on any sorry, admit or native_decide, and on any axiom outside Lean's standard ones and bv_decide's checked SAT certificates, so a gap cannot ship by accident. Hence the name.",
+  },
+  {
+    k: "04",
+    title: "Compiled straight to sBPF",
+    text: "lean-svm turns the same Lean definitions into Solana bytecode, with no hand-written Rust in between: the theorems are about the functions that execute on chain, not a copy of them.",
+  },
+];
+
+const LEAN_STACK: { name: string; href: string; role: string; text: string }[] = [
+  { name: "Lean 4", href: "https://lean-lang.org", role: "language & prover", text: "The functional language and theorem prover everything here is written in." },
+  { name: "lean-svm", href: "https://github.com/aeyakovenko/lean-svm", role: "compiler", text: "Compiles Lean programs to sBPF and models the Solana runtime they are proven against." },
+  { name: "Lean Client", href: "https://leanclient.app", role: "validator client", text: "An open-source Solana validator written in Lean 4, every array access proven in bounds." },
+  { name: "Lean AMM", href: "https://amm.leanclient.app", role: "where tokens graduate", text: "The 0%-fee constant-product market, also in Lean, that every curve migrates into at 85 SOL." },
+];
+
 const GROUPS: { file: string; eyebrow: string; title: string; text: string }[] = [
   {
     file: "Sorryless/Handlers.lean",
@@ -57,6 +87,9 @@ export function Proofs() {
           <div className="mt-6 flex flex-wrap items-center gap-4">
             <a href={repo} target="_blank" rel="noreferrer" className="btn-on">
               Read the source →
+            </a>
+            <a href="https://leanclient.app" target="_blank" rel="noreferrer" className="btn-ghost-on">
+              Lean Client ↗
             </a>
             <VerifyBadge verify={verify} />
           </div>
@@ -116,6 +149,56 @@ export function Proofs() {
               <p className="mt-2 text-sm text-ink-2">{d}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section>
+        <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+          <div>
+            <div className="eyebrow">▸ Why Lean 4</div>
+            <h2 className="display mt-3 text-[34px] sm:text-[44px]">Tests try cases. Proofs cover all of them.</h2>
+          </div>
+          <p className="self-end text-[15px] leading-relaxed text-ink-2">
+            A test checks the inputs someone thought of; a theorem holds for every input the program can receive. For a contract that
+            holds other people's SOL, that difference is the point.{" "}
+            <a href="https://lean-lang.org/learn/" target="_blank" rel="noreferrer" className="font-mono text-xs text-accent hover:underline">
+              learn Lean ↗
+            </a>
+          </p>
+        </div>
+        <div className="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2">
+          {WHY_LEAN.map((w) => (
+            <div key={w.k} className="card">
+              <div className="flex items-baseline gap-3">
+                <span className="font-pixel text-[12px] text-accent">{w.k}</span>
+                <h3 className="font-display text-[19px] font-semibold tracking-tight">{w.title}</h3>
+              </div>
+              <p className="mt-3 text-[14.5px] leading-relaxed text-ink-2">{w.text}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-16">
+          <div className="eyebrow">▸ The Lean stack on Solana</div>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {LEAN_STACK.map((x) => (
+              <a
+                key={x.name}
+                href={x.href}
+                target="_blank"
+                rel="noreferrer"
+                className="group flex flex-col rounded-[14px] bg-panel p-5 transition hover:-translate-y-0.5 hover:bg-panel-2"
+              >
+                <div className="font-pixel text-[10.5px] uppercase tracking-[0.08em] text-muted">{x.role}</div>
+                <div className="mt-2 flex items-center justify-between font-display text-[19px] font-semibold text-ink">
+                  {x.name}
+                  <span className="text-accent transition group-hover:translate-x-0.5">↗</span>
+                </div>
+                <p className="mt-2 text-[13px] leading-relaxed text-ink-2">{x.text}</p>
+                <div className="mt-auto pt-4 font-mono text-[11px] text-muted">{x.href.replace(/^https:\/\//, "")}</div>
+              </a>
+            ))}
+          </div>
         </div>
       </section>
 
