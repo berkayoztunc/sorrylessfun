@@ -1,5 +1,48 @@
 import { useEffect, useRef, useState } from "react";
-import { liveUrl, type LiveMessage } from "./api";
+import { api, liveUrl, type LiveMessage } from "./api";
+
+// SOL/USD, shared by every component: one request per minute for the whole page.
+let solUsd: number | null = null;
+const solUsdSubs = new Set<(v: number | null) => void>();
+let solUsdTimer: ReturnType<typeof setInterval> | null = null;
+async function refreshSolUsd() {
+  if (typeof document !== "undefined" && document.visibilityState !== "visible" && solUsd !== null) return;
+  try {
+    const { usd } = await api.solPrice();
+    if (usd !== null) {
+      solUsd = usd;
+      solUsdSubs.forEach((f) => f(usd));
+    }
+  } catch {
+    /* keep the last price */
+  }
+}
+
+/** SOL price in USD (null until known or if the price source is down). */
+export function useSolUsd(): number | null {
+  const [v, setV] = useState(solUsd);
+  useEffect(() => {
+    solUsdSubs.add(setV);
+    if (!solUsdTimer) {
+      void refreshSolUsd();
+      solUsdTimer = setInterval(refreshSolUsd, 60_000);
+    }
+    return () => {
+      solUsdSubs.delete(setV);
+      if (solUsdSubs.size === 0 && solUsdTimer) {
+        clearInterval(solUsdTimer);
+        solUsdTimer = null;
+      }
+    };
+  }, []);
+  return v;
+}
+
+/** "$12.35K"; "–" when unknown. */
+export function fmtUsd(x: number | null | undefined): string {
+  if (x == null || !Number.isFinite(x)) return "–";
+  return "$" + (Math.abs(x) >= 1000 ? fmtNum(x) : x.toFixed(2));
+}
 
 /** Subscribe to the live feed (all events, or one mint's). Reconnects with backoff. */
 export function useLive(onMessage: (m: LiveMessage) => void, mint?: string): boolean {

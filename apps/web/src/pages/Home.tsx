@@ -4,7 +4,7 @@ import { THEOREMS_PROVEN } from "@sorryless/sdk";
 import { api, type LiveMessage, type TokenRow } from "../api";
 import { ProgressBar, StatusBadge, TokenCard, TokenImage, Spinner } from "../components/bits";
 import { Container, Sheet } from "../components/Layout";
-import { fmtNum, short, timeAgo, useLive } from "../hooks";
+import { fmtNum, fmtUsd, short, timeAgo, useLive, useSolUsd } from "../hooks";
 import { useConfig } from "../config";
 import { clusterLabel, explorerAccount } from "../solana";
 
@@ -22,6 +22,7 @@ const STATUSES = [
 
 export function Home() {
   const cfg = useConfig();
+  const solUsd = useSolUsd();
   const [sort, setSort] = useState<string>("new");
   const [status, setStatus] = useState<string>("");
   const [items, setItems] = useState<TokenRow[]>([]);
@@ -212,7 +213,16 @@ export function Home() {
                         </div>
                       </div>
                     </td>
-                    <td className="text-right font-mono">{fmtNum(t.mcap_sol)} SOL</td>
+                    <td className="text-right font-mono">
+                      {solUsd ? (
+                        <>
+                          {fmtUsd(t.mcap_sol * solUsd)}
+                          <div className="text-xs text-muted">{fmtNum(t.mcap_sol)} SOL</div>
+                        </>
+                      ) : (
+                        `${fmtNum(t.mcap_sol)} SOL`
+                      )}
+                    </td>
                     <td>
                       <div className="flex items-center gap-3">
                         <div className="flex-1">

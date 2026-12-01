@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { TokenRow } from "../api";
-import { fmtNum, timeAgo } from "../hooks";
+import { fmtNum, fmtUsd, timeAgo, useSolUsd } from "../hooks";
 
 export function ProgressBar({ value, label = true }: { value: number; label?: boolean }) {
   const pct = Math.max(0, Math.min(1, value)) * 100;
@@ -40,6 +40,7 @@ export function StatusBadge({ status }: { status: TokenRow["status"] }) {
 }
 
 export function TokenCard({ t, flash }: { t: TokenRow; flash?: boolean }) {
+  const solUsd = useSolUsd();
   return (
     <Link
       to={`/t/${t.mint}`}
@@ -58,7 +59,7 @@ export function TokenCard({ t, flash }: { t: TokenRow; flash?: boolean }) {
         <div className="mt-2 flex items-center justify-between text-xs">
           <span>
             <span className="text-muted">mcap </span>
-            <span className="font-mono text-ink">{fmtNum(t.mcap_sol)} SOL</span>
+            <span className="font-mono text-ink">{solUsd ? fmtUsd(t.mcap_sol * solUsd) : `${fmtNum(t.mcap_sol)} SOL`}</span>
           </span>
           <span className="text-muted">{timeAgo(t.created_at)}</span>
         </div>

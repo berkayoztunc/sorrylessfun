@@ -21,7 +21,7 @@ import {
 } from "@sorryless/sdk";
 import { api, type Candle, type LiveMessage, type TokenRow, type Trade } from "../api";
 import { useConfig } from "../config";
-import { fmtNum, fmtPrice, short, timeAgo, useLive, usePoll } from "../hooks";
+import { fmtNum, fmtPrice, fmtUsd, short, timeAgo, useLive, usePoll, useSolUsd } from "../hooks";
 import { explorerAccount, explorerTx, clusterLabel } from "../solana";
 import { ProgressBar, TokenImage } from "../components/bits";
 import { Container, Sheet } from "../components/Layout";
@@ -47,6 +47,7 @@ export function TokenPage() {
 
 function TokenView({ mint }: { mint: PublicKey }) {
   const cfg = useConfig();
+  const solUsd = useSolUsd();
   const { connection } = useConnection();
   const { publicKey } = useWallet();
   const mintStr = mint.toBase58();
@@ -238,7 +239,7 @@ function TokenView({ mint }: { mint: PublicKey }) {
       <Sheet>
         <div>
           <div className="grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
-            <Stat k="Market cap" v={`${fmtNum(mcap)} SOL`} />
+            <Stat k={solUsd ? `Market cap · ${fmtNum(mcap)} SOL` : "Market cap"} v={solUsd ? fmtUsd(mcap * solUsd) : `${fmtNum(mcap)} SOL`} />
             {migrated ? (
               <>
                 <Stat k="SOL in pool" v={`${formatSol(pool!.resB, 2)} SOL`} />

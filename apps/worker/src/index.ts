@@ -75,6 +75,35 @@ app.get("/live", async (c) => {
 
 app.get("/program", getProgram);
 
+const WSOL = "So11111111111111111111111111111111111111112";
+
+/** SOL in USD from GeckoTerminal's free API (30 calls/min), cached 60 s per colo; { usd: null } if unavailable. */
+app.get("/sol-price", async (c) => {
+  const cache = caches.default;
+  const key = new Request("https://sol-price-cache.internal/usd");
+  const hit = await cache.match(key);
+  if (hit) return new Response(hit.body, hit);
+  let usd: number | null = null;
+  try {
+    const res = await fetch(`https://api.geckoterminal.com/api/v2/simple/networks/solana/token_price/${WSOL}`, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (res.ok) {
+      const j = (await res.json()) as { data?: { attributes?: { token_prices?: Record<string, string> } } };
+      const v = Number(j.data?.attributes?.token_prices?.[WSOL]);
+      if (Number.isFinite(v) && v > 0) usd = v;
+    }
+  } catch {
+    usd = null;
+  }
+  const resp = new Response(JSON.stringify({ usd, source: "geckoterminal" }), {
+    headers: { "content-type": "application/json", "cache-control": `public, max-age=${usd === null ? 10 : 60}` },
+  });
+  if (usd !== null) c.executionCtx.waitUntil(cache.put(key, resp.clone()));
+  return resp;
+});
+
 app.get("/keeper", async (c) => c.json(await keeperInfo(c.env)));
 
 app.get("/verify", async (c) => {

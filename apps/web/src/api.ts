@@ -101,6 +101,7 @@ export const api = {
     ),
   verify: () => fetch("/api/verify").then((r) => json<{ verified: boolean; error?: string; [k: string]: unknown }>(r)),
   program: () => fetch("/api/program").then((r) => json<ProgramInfo>(r)),
+  solPrice: () => fetch("/api/sol-price").then((r) => json<{ usd: number | null }>(r)),
 };
 
 export function liveUrl(mint?: string): string {
