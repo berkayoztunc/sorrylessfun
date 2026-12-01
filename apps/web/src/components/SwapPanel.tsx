@@ -146,6 +146,10 @@ export function SwapPanel({
           `Swap ${side === "buy" ? "SOL → " + symbol : symbol + " → SOL"}`
         )}
       </button>
+      <a className="btn-ghost mt-2 w-full py-3" href="https://amm.leanclient.app/" target="_blank" rel="noreferrer">
+        Lean AMM ↗
+      </a>
+      <p className="mt-2 text-center text-xs text-muted">Same pool, also tradable on the Lean AMM site.</p>
     </div>
   );
 }
