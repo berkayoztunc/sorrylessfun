@@ -5,6 +5,7 @@ import { rpcProxy } from "./rpc";
 import { getMedia, getMeta, postMeta, upload } from "./media";
 import { getToken, listCandles, listTokens, listTrades } from "./tokens";
 import { backfill, handleWebhook, safeEqual } from "./indexer";
+import { snapshotPools } from "./pools";
 import { keeperInfo, migrateCompleted } from "./migrator";
 import { liveStub } from "./live";
 import { getProgram } from "./program";
@@ -133,6 +134,9 @@ app.all("*", (c) => c.json({ error: "not found" }, 404));
 export default {
   fetch: app.fetch,
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    // migrated pools: reserves now and again in 30 s (cron is per minute): 2 RPC calls a minute in all
+    const snap = () => snapshotPools(env).catch((e) => console.error("pool snapshot failed", String(e)));
+    ctx.waitUntil(snap().then(() => new Promise((r) => setTimeout(r, 30_000))).then(snap));
     ctx.waitUntil(
       backfill(env)
         .then(

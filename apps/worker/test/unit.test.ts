@@ -43,3 +43,17 @@ describe("program info", () => {
     expect(base58(bytes)).toBe(id);
   });
 });
+
+describe("pool snapshots", async () => {
+  const { parseReserves, poolPrice } = await import("../src/pools");
+  it("reads reserves from the 16-byte slice", () => {
+    const b = new Uint8Array(16);
+    const v = new DataView(b.buffer);
+    v.setBigUint64(0, 205_490_434_644_794n, true);
+    v.setBigUint64(8, 85_579_853_128n, true);
+    const r = parseReserves(btoa(String.fromCharCode(...b)))!;
+    expect(r).toEqual({ tokens: 205_490_434_644_794, sol: 85_579_853_128 });
+    expect(poolPrice(r.sol, r.tokens)).toBeCloseTo(4.16466e-7, 10);
+    expect(parseReserves(btoa("short"))).toBeNull();
+  });
+});

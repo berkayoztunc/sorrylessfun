@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { TARGET, marketCapSol, priceSolAt, spotPriceSol } from "@sorryless/sdk";
 import type { AppEnv } from "./env";
+import { poolPrice } from "./pools";
 
 export interface TokenDbRow {
   mint: string;
@@ -142,25 +143,42 @@ export async function listCandles(c: Context<AppEnv>): Promise<Response> {
   )
     .bind(mint)
     .all<{ side: string; sol: number; tokens: number; real_sol_after: number; sold_after: number; ts: number }>();
-  const out: Candle[] = [];
-  for (const r of results) {
+  // price points: every curve trade, then (after migration) the 30 s pool snapshots
+  const points: { ts: number; before: number; after: number; v: number }[] = results.map((r) => {
     const real = BigInt(Math.round(r.real_sol_after));
     const sold = BigInt(Math.round(r.sold_after));
     const sol = BigInt(Math.round(r.sol));
     const tok = BigInt(Math.round(r.tokens));
     const after = priceSolAt(real, sold);
     const before = r.side === "buy" ? priceSolAt(real - sol, sold - tok) : priceSolAt(real + sol, sold + tok);
+    return { ts: r.ts, before, after, v: r.sol / 1e9 };
+  });
+  const { results: snaps } = await c.env.DB.prepare(
+    "SELECT * FROM (SELECT t, sol, tokens FROM pool_snaps WHERE mint = ? ORDER BY t DESC LIMIT 5000) ORDER BY t ASC",
+  )
+    .bind(mint)
+    .all<{ t: number; sol: number; tokens: number }>();
+  let prevSol: number | null = null;
+  for (const s of snaps) {
+    const p = poolPrice(s.sol, s.tokens);
+    // volume between snapshots is unknown; the net SOL reserve change is a lower bound
+    points.push({ ts: s.t, before: p, after: p, v: prevSol === null ? 0 : Math.abs(s.sol - prevSol) / 1e9 });
+    prevSol = s.sol;
+  }
+  const out: Candle[] = [];
+  for (const r of points) {
+    const { before, after } = r;
     const t = Math.floor(r.ts / secs) * secs;
     const last = out[out.length - 1];
     if (last && last.t === t) {
       last.h = Math.max(last.h, before, after);
       last.l = Math.min(last.l, before, after);
       last.c = after;
-      last.v += r.sol / 1e9;
+      last.v += r.v;
     } else {
       // a new candle opens where the last one closed, so the chart has no gaps in price
       const o = last ? last.c : before;
-      out.push({ t, o, h: Math.max(o, after), l: Math.min(o, after), c: after, v: r.sol / 1e9 });
+      out.push({ t, o, h: Math.max(o, after), l: Math.min(o, after), c: after, v: r.v });
     }
   }
   return c.json({ tf, items: out.slice(-1500) });

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { PublicKey } from "@solana/web3.js";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
@@ -69,6 +69,11 @@ function TokenView({ mint }: { mint: PublicKey }) {
   // on-chain state: source of truth. After migration the curve no longer changes, so only the
   // pool account is read (one call, every 15 s) to keep RPC use low.
   const migratedPool = curve?.migrated && curve.pool ? curve.pool : null;
+  // after migration the price is sampled every 30 s: second timeframes would be empty
+  const tfs = curve?.migrated ? TFS.filter((t) => !t.endsWith("s")) : TFS;
+  useEffect(() => {
+    if (curve?.migrated && tf.endsWith("s")) setTf("1m");
+  }, [curve?.migrated, tf]);
   usePoll(
     async () => {
       if (!curvePda) return;
@@ -286,12 +291,12 @@ function TokenView({ mint }: { mint: PublicKey }) {
                   <div className="font-display text-lg font-semibold">${symbol} / SOL</div>
                   <div className="font-mono text-xs text-muted">
                     {curve?.migrated
-                      ? "bonding-curve history · pool SOL above refreshed every 15 s"
+                      ? "bonding curve, then the pool price sampled every 30 s"
                       : "candles from every trade · on-chain state refreshed every 5 s"}
                   </div>
                 </div>
                 <div className="flex gap-1">
-                  {TFS.map((t) => (
+                  {tfs.map((t) => (
                     <button
                       key={t}
                       onClick={() => setTf(t)}
