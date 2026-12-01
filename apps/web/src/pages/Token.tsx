@@ -66,35 +66,30 @@ function TokenView({ mint }: { mint: PublicKey }) {
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
-  // on-chain state: source of truth. After migration the curve no longer changes, so only the
-  // pool account is read (one call, every 15 s) to keep RPC use low.
-  const migratedPool = curve?.migrated && curve.pool ? curve.pool : null;
   // after migration the price is sampled every 30 s: second timeframes would be empty
   const tfs = curve?.migrated ? TFS.filter((t) => !t.endsWith("s")) : TFS;
   useEffect(() => {
     if (curve?.migrated && tf.endsWith("s")) setTf("1m");
   }, [curve?.migrated, tf]);
-  usePoll(
-    async () => {
-      if (!curvePda) return;
-      if (migratedPool) {
-        try {
-          const p = await connection.getAccountInfo(migratedPool, "confirmed");
-          if (p) setPool(decodePool(p.data));
-        } catch (e) {
-          console.warn(e);
-        }
-        return;
-      }
+
+  // On-chain state, read ONCE: on load, after the viewer's own trade (tick) and when the status
+  // changes. In between, the curve is kept current from the indexer (live trades + /api/tokens),
+  // and the pool reserves from the Worker's 30 s snapshots: no RPC polling.
+  const statusKey = info?.status ?? "";
+  useEffect(() => {
+    if (!curvePda) return;
+    let stop = false;
+    (async () => {
       try {
         const [c, m] = await connection.getMultipleAccountsInfo([curvePda, mint], "confirmed");
+        if (stop) return;
         if (c) {
           const st = decodeCurve(c.data);
           setCurve(st);
           setCurveMissing(false);
           if (st.pool) {
             const p = await connection.getAccountInfo(st.pool, "confirmed");
-            if (p) setPool(decodePool(p.data));
+            if (p && !stop) setPool(decodePool(p.data));
           }
         } else setCurveMissing(true);
         if (m && !onchainMeta) {
@@ -104,32 +99,53 @@ function TokenView({ mint }: { mint: PublicKey }) {
       } catch (e) {
         console.warn(e);
       }
-    },
-    migratedPool ? 15_000 : 5000,
-    [curvePda?.toBase58(), migratedPool?.toBase58(), tick],
-  );
+    })();
+    return () => {
+      stop = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [curvePda?.toBase58(), tick, statusKey]);
 
-  // wallet balances
-  usePoll(
-    async () => {
-      if (!publicKey) {
-        setSolBal(null);
-        setTokBal(null);
-        return;
-      }
+  // indexer → curve (bonding) / pool reserves (migrated), without RPC
+  useEffect(() => {
+    if (!info) return;
+    if (info.status === "trading" || info.status === "complete") {
+      setCurve((c) =>
+        c && !c.migrated && (c.realSol !== BigInt(info.real_sol) || c.sold !== BigInt(info.sold))
+          ? { ...c, realSol: BigInt(info.real_sol), sold: BigInt(info.sold) }
+          : c,
+      );
+    }
+    if (info.pool_sol != null && info.pool_tokens != null) {
+      setPool((p) => (p ? { ...p, resA: BigInt(info.pool_tokens!), resB: BigInt(info.pool_sol!) } : p));
+    }
+  }, [info]);
+
+  // wallet balances: on connect and after the viewer's own trade only
+  useEffect(() => {
+    if (!publicKey) {
+      setSolBal(null);
+      setTokBal(null);
+      return;
+    }
+    let stop = false;
+    (async () => {
       try {
-        setSolBal(BigInt(await connection.getBalance(publicKey, "confirmed")));
+        const v = BigInt(await connection.getBalance(publicKey, "confirmed"));
+        if (!stop) setSolBal(v);
       } catch {}
       try {
         const b = await connection.getTokenAccountBalance(tokenAta(publicKey, mint), "confirmed");
-        setTokBal(BigInt(b.value.amount));
+        if (!stop) setTokBal(BigInt(b.value.amount));
       } catch {
-        setTokBal(0n);
+        if (!stop) setTokBal(0n);
       }
-    },
-    10_000,
-    [publicKey?.toBase58(), tick],
-  );
+    })();
+    return () => {
+      stop = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [publicKey?.toBase58(), tick]);
 
   // indexed data
   usePoll(
@@ -155,6 +171,10 @@ function TokenView({ mint }: { mint: PublicKey }) {
     (m: LiveMessage) => {
       if (m.type === "trade" && m.trade.mint === mintStr) {
         setTrades((t) => (t.some((x) => x.sig === m.trade.sig && x.ix_index === m.trade.ix_index) ? t : [m.trade, ...t].slice(0, 100)));
+        // the trade carries the curve state after it: no RPC read needed
+        const real = BigInt(m.trade.real_sol_after);
+        const sold = BigInt(m.trade.sold_after);
+        setCurve((c) => (c && !c.migrated ? { ...c, realSol: real, sold, complete: c.complete || real >= TARGET } : c));
         api.candles(mintStr, tf).then((r) => setCandles(r.items), () => {});
       } else if (m.type === "token" && m.token.mint === mintStr) {
         setInfo(m.token);

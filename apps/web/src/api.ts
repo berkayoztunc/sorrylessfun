@@ -26,6 +26,9 @@ export interface TokenRow {
   last_price: number | null;
   mcap_sol: number;
   progress: number;
+  /** latest pool reserves (migrated tokens; sampled every 30 s by the Worker) */
+  pool_sol?: number | null;
+  pool_tokens?: number | null;
 }
 
 export interface Trade {

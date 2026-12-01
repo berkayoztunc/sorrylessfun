@@ -105,7 +105,11 @@ export async function getToken(c: Context<AppEnv>): Promise<Response> {
   if (!MINT_RE.test(mint)) return c.json({ error: "invalid mint" }, 400);
   const row = await c.env.DB.prepare("SELECT * FROM tokens WHERE mint = ?").bind(mint).first<TokenDbRow>();
   if (!row) return c.json({ error: "not found" }, 404);
-  return c.json(tokenView(row));
+  if (row.status !== "migrated") return c.json(tokenView(row));
+  const snap = await c.env.DB.prepare("SELECT sol, tokens FROM pool_snaps WHERE mint = ? ORDER BY t DESC LIMIT 1")
+    .bind(mint)
+    .first<{ sol: number; tokens: number }>();
+  return c.json({ ...tokenView(row), pool_sol: snap?.sol ?? null, pool_tokens: snap?.tokens ?? null });
 }
 
 /** GET /api/tokens/:mint/trades */
