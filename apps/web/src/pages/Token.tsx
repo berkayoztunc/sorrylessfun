@@ -12,6 +12,7 @@ import {
   formatTokens,
   marketCapSol,
   progress as curveProgress,
+  quoteMigrate,
   spotPriceSol,
   tokenAta,
   type CurveState,
@@ -64,10 +65,21 @@ function TokenView({ mint }: { mint: PublicKey }) {
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
-  // on-chain state: source of truth
+  // on-chain state: source of truth. After migration the curve no longer changes, so only the
+  // pool account is read (one call, every 15 s) to keep RPC use low.
+  const migratedPool = curve?.migrated && curve.pool ? curve.pool : null;
   usePoll(
     async () => {
       if (!curvePda) return;
+      if (migratedPool) {
+        try {
+          const p = await connection.getAccountInfo(migratedPool, "confirmed");
+          if (p) setPool(decodePool(p.data));
+        } catch (e) {
+          console.warn(e);
+        }
+        return;
+      }
       try {
         const [c, m] = await connection.getMultipleAccountsInfo([curvePda, mint], "confirmed");
         if (c) {
@@ -87,8 +99,8 @@ function TokenView({ mint }: { mint: PublicKey }) {
         console.warn(e);
       }
     },
-    5000,
-    [curvePda?.toBase58(), tick],
+    migratedPool ? 15_000 : 5000,
+    [curvePda?.toBase58(), migratedPool?.toBase58(), tick],
   );
 
   // wallet balances
@@ -155,6 +167,19 @@ function TokenView({ mint }: { mint: PublicKey }) {
   const price = curve?.migrated && pool && pool.resA > 0n ? (Number(pool.resB) / Number(pool.resA)) * 1e-3 : spotPriceSol(realSol, sold);
   const mcap = curve?.migrated ? price * 1e9 : marketCapSol(realSol, sold);
   const prog = curve?.migrated ? 1 : curveProgress(realSol);
+  const migrated = !!curve?.migrated && !!pool;
+  // the pool opened with TARGET lamports against quoteMigrate().lp tokens: that is the migration price
+  const migPrice = useMemo(() => {
+    if (!curve?.migrated) return null;
+    try {
+      const { lp, sol } = quoteMigrate(TARGET, curve.sold);
+      return (Number(sol) / Number(lp)) * 1e-3;
+    } catch {
+      return null;
+    }
+  }, [curve?.migrated, curve?.sold]);
+  const sinceMig = migrated && migPrice && price ? (price - migPrice) / migPrice : null;
+  const poolSolDelta = migrated ? pool!.resB - TARGET : 0n;
 
   const creator = curve?.creator.toBase58() ?? info?.creator ?? null;
   const vol = trades.reduce((a, t) => a + Number(t.sol), 0) / 1e9;
@@ -214,21 +239,41 @@ function TokenView({ mint }: { mint: PublicKey }) {
         <div>
           <div className="grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
             <Stat k="Market cap" v={`${fmtNum(mcap)} SOL`} />
-            <Stat k="Bonded" v={curve?.migrated ? "85 SOL" : `${formatSol(realSol, 2)} SOL`} />
-            <Stat k="Tokens sold" v={formatTokens(sold, 0)} />
-            <Stat k={`Volume · last ${trades.length}`} v={`${fmtNum(vol)} SOL`} />
+            {migrated ? (
+              <>
+                <Stat k="SOL in pool" v={`${formatSol(pool!.resB, 2)} SOL`} />
+                <Stat k={`${symbol} in pool`} v={formatTokens(pool!.resA, 0)} />
+                <Stat
+                  k="Since migration"
+                  v={sinceMig === null ? "–" : `${sinceMig >= 0 ? "▲" : "▼"} ${(Math.abs(sinceMig) * 100).toFixed(2)}%`}
+                  tone={sinceMig === null ? undefined : sinceMig >= 0 ? "ok" : "danger"}
+                />
+              </>
+            ) : (
+              <>
+                <Stat k="Bonded" v={`${formatSol(realSol, 2)} SOL`} />
+                <Stat k="Tokens sold" v={formatTokens(sold, 0)} />
+                <Stat k={`Volume · last ${trades.length}`} v={`${fmtNum(vol)} SOL`} />
+              </>
+            )}
             <Stat k="Fee" v="0%" accent />
           </div>
           <div className="mt-8">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="font-pixel text-[11px] uppercase text-muted">Bonding curve</span>
+              <span className="font-pixel text-[11px] uppercase text-muted">{migrated ? "Lean AMM pool" : "Bonding curve"}</span>
               <span className="font-mono text-xs text-ink-2">
-                {curve?.migrated
-                  ? "complete · migrated to a 0%-fee Lean AMM pool, LP burned"
-                  : `${formatSol(realSol, 2)} / ${Number(TARGET) / 1e9} SOL · ${formatSol(TARGET - realSol, 2)} SOL to migration`}
+                {migrated
+                  ? `bonded ${Number(TARGET) / 1e9} SOL → ${formatSol(pool!.resB, 2)} SOL in pool now (${poolSolDelta >= 0n ? "+" : "−"}${formatSol(poolSolDelta >= 0n ? poolSolDelta : -poolSolDelta, 2)}) · 0% fee, LP burned`
+                  : curve?.migrated
+                    ? "complete · migrated to a 0%-fee Lean AMM pool, LP burned"
+                    : `${formatSol(realSol, 2)} / ${Number(TARGET) / 1e9} SOL · ${formatSol(TARGET - realSol, 2)} SOL to migration`}
               </span>
             </div>
-            <ProgressBar value={prog} label={false} />
+            {migrated ? (
+              <PoolBar sol={pool!.resB} />
+            ) : (
+              <ProgressBar value={prog} label={false} />
+            )}
           </div>
         </div>
 
@@ -238,7 +283,11 @@ function TokenView({ mint }: { mint: PublicKey }) {
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="font-display text-lg font-semibold">${symbol} / SOL</div>
-                  <div className="font-mono text-xs text-muted">candles from every trade · on-chain state refreshed every 5 s</div>
+                  <div className="font-mono text-xs text-muted">
+                    {curve?.migrated
+                      ? "bonding-curve history · pool SOL above refreshed every 15 s"
+                      : "candles from every trade · on-chain state refreshed every 5 s"}
+                  </div>
                 </div>
                 <div className="flex gap-1">
                   {TFS.map((t) => (
@@ -411,11 +460,25 @@ function Fact({ k, v }: { k: string; v: React.ReactNode }) {
   );
 }
 
-function Stat({ k, v, accent }: { k: string; v: string; accent?: boolean }) {
+function Stat({ k, v, accent, tone }: { k: string; v: string; accent?: boolean; tone?: "ok" | "danger" }) {
+  const color = tone === "danger" ? "text-danger" : accent || tone === "ok" ? "text-ok" : "text-ink";
   return (
     <div>
       <div className="text-[13px] text-muted">{k}</div>
-      <div className={`mt-2 truncate font-mono text-xl ${accent ? "text-ok" : "text-ink"}`}>{v}</div>
+      <div className={`mt-2 truncate font-mono text-xl ${color}`}>{v}</div>
+    </div>
+  );
+}
+
+/** Pool SOL against the 85 SOL it opened with: the bar fills to the larger of the two, a tick marks 85 SOL. */
+function PoolBar({ sol }: { sol: bigint }) {
+  const now = Number(sol) / 1e9;
+  const start = Number(TARGET) / 1e9;
+  const max = Math.max(now, start) * 1.1;
+  return (
+    <div className="pixel-bar relative h-2.5 w-full text-panel-3">
+      <div className={`pixel-bar h-full transition-all ${now >= start ? "text-accent" : "text-danger"}`} style={{ width: `${(now / max) * 100}%` }} />
+      <div className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${(start / max) * 100}%` }} title={`${start} SOL at migration`} />
     </div>
   );
 }
