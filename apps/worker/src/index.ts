@@ -78,31 +78,63 @@ app.get("/program", getProgram);
 
 const WSOL = "So11111111111111111111111111111111111111112";
 
-/** SOL in USD from GeckoTerminal's free API (30 calls/min), cached 60 s per colo; { usd: null } if unavailable. */
+/** Free SOL/USD sources, tried in order. GeckoTerminal often refuses Cloudflare egress, so it goes last. */
+const SOL_PRICE_SOURCES: { name: string; url: string; pick: (j: any) => unknown }[] = [
+  { name: "jupiter", url: `https://lite-api.jup.ag/price/v3?ids=${WSOL}`, pick: (j) => j?.[WSOL]?.usdPrice },
+  { name: "coinbase", url: "https://api.coinbase.com/v2/prices/SOL-USD/spot", pick: (j) => j?.data?.amount },
+  { name: "binance", url: "https://api.binance.com/api/v3/ticker/price?symbol=SOLUSDT", pick: (j) => j?.price },
+  {
+    name: "geckoterminal",
+    url: `https://api.geckoterminal.com/api/v2/simple/networks/solana/token_price/${WSOL}`,
+    pick: (j) => j?.data?.attributes?.token_prices?.[WSOL],
+  },
+];
+
+async function fetchSolUsd(): Promise<{ usd: number; source: string } | null> {
+  for (const s of SOL_PRICE_SOURCES) {
+    try {
+      const res = await fetch(s.url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(2500) });
+      if (!res.ok) continue;
+      const v = Number(s.pick(await res.json()));
+      if (Number.isFinite(v) && v > 0) return { usd: v, source: s.name };
+    } catch {
+      /* next source */
+    }
+  }
+  return null;
+}
+
+/**
+ * SOL in USD, cached 60 s per colo. The last good price is also kept for a day, so a request
+ * never waits on (or fails because of) the upstream sources: { usd: null } only on a cold colo
+ * with every source down.
+ */
 app.get("/sol-price", async (c) => {
   const cache = caches.default;
-  const key = new Request("https://sol-price-cache.internal/usd");
-  const hit = await cache.match(key);
+  const fresh = new Request("https://sol-price-cache.internal/usd");
+  const stale = new Request("https://sol-price-cache.internal/usd-last");
+  const hit = await cache.match(fresh);
   if (hit) return new Response(hit.body, hit);
-  let usd: number | null = null;
-  try {
-    const res = await fetch(`https://api.geckoterminal.com/api/v2/simple/networks/solana/token_price/${WSOL}`, {
-      headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(5000),
+  const json = (body: unknown, maxAge: number) =>
+    new Response(JSON.stringify(body), {
+      headers: { "content-type": "application/json", "cache-control": `public, max-age=${maxAge}` },
     });
-    if (res.ok) {
-      const j = (await res.json()) as { data?: { attributes?: { token_prices?: Record<string, string> } } };
-      const v = Number(j.data?.attributes?.token_prices?.[WSOL]);
-      if (Number.isFinite(v) && v > 0) usd = v;
-    }
-  } catch {
-    usd = null;
+  const refresh = async () => {
+    const p = await fetchSolUsd();
+    if (!p) return null;
+    const body = { ...p, at: Math.floor(Date.now() / 1000) };
+    await Promise.all([cache.put(fresh, json(body, 60)), cache.put(stale, json(body, 86_400))]);
+    return body;
+  };
+  const last = await cache.match(stale);
+  if (last) {
+    // serve the last price now, refresh behind it
+    c.executionCtx.waitUntil(refresh().catch(() => null));
+    const body = await last.json();
+    return json(body, 15);
   }
-  const resp = new Response(JSON.stringify({ usd, source: "geckoterminal" }), {
-    headers: { "content-type": "application/json", "cache-control": `public, max-age=${usd === null ? 10 : 60}` },
-  });
-  if (usd !== null) c.executionCtx.waitUntil(cache.put(key, resp.clone()));
-  return resp;
+  const p = await refresh().catch(() => null);
+  return json(p ?? { usd: null, source: null }, p ? 60 : 10);
 });
 
 app.get("/keeper", async (c) => c.json(await keeperInfo(c.env)));

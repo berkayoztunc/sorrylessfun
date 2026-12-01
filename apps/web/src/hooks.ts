@@ -1,21 +1,44 @@
 import { useEffect, useRef, useState } from "react";
 import { api, liveUrl, type LiveMessage } from "./api";
 
-// SOL/USD, shared by every component: one request per minute for the whole page.
-let solUsd: number | null = null;
+// SOL/USD, shared by every component: one request per minute for the whole page. The last price
+// is remembered in localStorage (up to a day old) so market caps show in USD on first paint.
+const SOL_USD_KEY = "sorryless.solUsd";
+function loadSolUsd(): number | null {
+  try {
+    const j = JSON.parse(localStorage.getItem(SOL_USD_KEY) ?? "null") as { usd: number; at: number } | null;
+    return j && j.usd > 0 && Date.now() - j.at < 86_400_000 ? j.usd : null;
+  } catch {
+    return null;
+  }
+}
+let solUsd: number | null = loadSolUsd();
 const solUsdSubs = new Set<(v: number | null) => void>();
-let solUsdTimer: ReturnType<typeof setInterval> | null = null;
+let solUsdTimer: ReturnType<typeof setTimeout> | null = null;
+let solUsdFresh = false;
 async function refreshSolUsd() {
-  if (typeof document !== "undefined" && document.visibilityState !== "visible" && solUsd !== null) return;
+  if (typeof document !== "undefined" && document.visibilityState !== "visible" && solUsdFresh) return;
   try {
     const { usd } = await api.solPrice();
-    if (usd !== null) {
+    if (usd !== null && usd > 0) {
       solUsd = usd;
+      solUsdFresh = true;
+      try {
+        localStorage.setItem(SOL_USD_KEY, JSON.stringify({ usd, at: Date.now() }));
+      } catch {}
       solUsdSubs.forEach((f) => f(usd));
     }
   } catch {
     /* keep the last price */
   }
+}
+function scheduleSolUsd() {
+  // retry soon while we have no live price, then once a minute
+  solUsdTimer = setTimeout(async () => {
+    await refreshSolUsd();
+    if (solUsdSubs.size > 0) scheduleSolUsd();
+    else solUsdTimer = null;
+  }, solUsdFresh ? 60_000 : 8_000);
 }
 
 /** SOL price in USD (null until known or if the price source is down). */
@@ -23,14 +46,15 @@ export function useSolUsd(): number | null {
   const [v, setV] = useState(solUsd);
   useEffect(() => {
     solUsdSubs.add(setV);
+    if (solUsd !== null) setV(solUsd);
     if (!solUsdTimer) {
       void refreshSolUsd();
-      solUsdTimer = setInterval(refreshSolUsd, 60_000);
+      scheduleSolUsd();
     }
     return () => {
       solUsdSubs.delete(setV);
       if (solUsdSubs.size === 0 && solUsdTimer) {
-        clearInterval(solUsdTimer);
+        clearTimeout(solUsdTimer);
         solUsdTimer = null;
       }
     };
