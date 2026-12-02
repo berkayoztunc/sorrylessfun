@@ -44,7 +44,9 @@ export interface PlatformStats {
   vol_amm_24h_min_sol: number;
   trades: number;
   trades_24h: number;
+  /** distinct wallets that traded on a bonding curve (AMM swaps are not indexed) */
   traders: number;
+  traders_24h?: number;
   tokens: number;
   migrated: number;
 }

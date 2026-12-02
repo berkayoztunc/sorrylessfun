@@ -361,12 +361,20 @@ function HeroFigures({ items, solUsd }: { items: TokenRow[]; solUsd: number | nu
     [],
   );
   const vol = s ? s.vol_curve_sol + s.vol_amm_min_sol : null;
+  const day = s ? s.vol_curve_24h_sol + s.vol_amm_24h_min_sol : null;
+  const money = (x: number) => (solUsd ? fmtUsd(x * solUsd) : `${fmtNum(x)} SOL`);
+  const volNote = "Bonding-curve trades exactly, plus Lean AMM swaps estimated from 30 s pool snapshots (a lower bound)";
   const figs: [string, string, string?][] = [
     ["0%", "fees, ever"],
-    vol !== null
-      ? [solUsd ? fmtUsd(vol * solUsd) : `${fmtNum(vol)} SOL`, "volume", "Bonding-curve trades exactly, plus Lean AMM swaps estimated from 30 s pool snapshots (a lower bound)"]
-      : [String(items.length), "tokens live"],
-    s ? [s.traders.toLocaleString(), "traders"] : [String(items.filter((x) => x.status === "migrated").length), "graduated"],
+    ...(s && vol !== null && day !== null
+      ? ([
+          [money(vol), "volume · all time", volNote],
+          [money(day), "volume · last 24h", volNote],
+        ] as [string, string, string?][])
+      : ([
+          [String(items.length), "tokens live"],
+          [String(items.filter((x) => x.status === "migrated").length), "graduated"],
+        ] as [string, string, string?][])),
     [String(THEOREMS_PROVEN), "theorems proven"],
   ];
   return (

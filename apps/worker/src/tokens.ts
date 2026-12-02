@@ -153,7 +153,8 @@ export async function getStats(c: Context<AppEnv>): Promise<Response> {
       `SELECT COALESCE(SUM(sol), 0) AS all_sol, COUNT(*) AS n,
               COALESCE(SUM(CASE WHEN ts >= ?1 THEN sol ELSE 0 END), 0) AS day_sol,
               COALESCE(SUM(CASE WHEN ts >= ?1 THEN 1 ELSE 0 END), 0) AS day_n,
-              COUNT(DISTINCT trader) AS traders
+              COUNT(DISTINCT trader) AS traders,
+              COUNT(DISTINCT CASE WHEN ts >= ?1 THEN trader END) AS traders_24h
          FROM trades`,
     ).bind(since),
     c.env.DB.prepare(
@@ -163,7 +164,7 @@ export async function getStats(c: Context<AppEnv>): Promise<Response> {
       "SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN status = 'migrated' THEN 1 ELSE 0 END), 0) AS migrated FROM tokens",
     ),
   ]);
-  const cr = curve.results[0] as { all_sol: number; n: number; day_sol: number; day_n: number; traders: number };
+  const cr = curve.results[0] as { all_sol: number; n: number; day_sol: number; day_n: number; traders: number; traders_24h: number };
   const ar = amm.results[0] as { all_sol: number; day_sol: number };
   const tr = toks.results[0] as { n: number; migrated: number };
   c.header("cache-control", "public, max-age=30");
@@ -175,6 +176,7 @@ export async function getStats(c: Context<AppEnv>): Promise<Response> {
     trades: cr.n,
     trades_24h: cr.day_n,
     traders: cr.traders,
+    traders_24h: cr.traders_24h,
     tokens: tr.n,
     migrated: tr.migrated,
   });
