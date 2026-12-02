@@ -3,7 +3,7 @@ import { createMiddleware } from "hono/factory";
 import type { AppEnv, Env } from "./env";
 import { rpcProxy } from "./rpc";
 import { getMedia, getMeta, postMeta, upload } from "./media";
-import { getToken, listCandles, listTokens, listTrades } from "./tokens";
+import { getStats, getToken, listCandles, listTokens, listTrades } from "./tokens";
 import { backfill, handleWebhook, safeEqual } from "./indexer";
 import { snapshotPools } from "./pools";
 import { keeperInfo, migrateCompleted } from "./migrator";
@@ -52,6 +52,7 @@ app.get("/tokens", listTokens);
 app.get("/tokens/:mint", getToken);
 app.get("/tokens/:mint/trades", listTrades);
 app.get("/tokens/:mint/candles", listCandles);
+app.get("/stats", getStats);
 
 app.post("/webhook/helius", async (c) => {
   const secret = c.env.HELIUS_WEBHOOK_SECRET;

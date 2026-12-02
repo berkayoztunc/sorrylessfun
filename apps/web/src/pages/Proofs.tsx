@@ -234,7 +234,7 @@ export function Proofs() {
         );
       })}
 
-      <section className="card !border-danger text-sm text-ink-2">
+      <section className="card text-sm text-ink-2 !shadow-[0_0_0_1.5px_var(--danger)]">
         <div className="eyebrow text-danger">What the proofs trust</div>
         <ul className="mt-3 list-none space-y-2">
           <li>■ The Lean compiler, lean-svm's code generator and the Solana runtime are trusted.</li>

@@ -105,11 +105,79 @@ export async function getToken(c: Context<AppEnv>): Promise<Response> {
   if (!MINT_RE.test(mint)) return c.json({ error: "invalid mint" }, 400);
   const row = await c.env.DB.prepare("SELECT * FROM tokens WHERE mint = ?").bind(mint).first<TokenDbRow>();
   if (!row) return c.json({ error: "not found" }, 404);
-  if (row.status !== "migrated") return c.json(tokenView(row));
+  const vol = await tokenVolume(c.env.DB, mint, row.status === "migrated");
+  if (row.status !== "migrated") return c.json({ ...tokenView(row), ...vol });
   const snap = await c.env.DB.prepare("SELECT sol, tokens FROM pool_snaps WHERE mint = ? ORDER BY t DESC LIMIT 1")
     .bind(mint)
     .first<{ sol: number; tokens: number }>();
-  return c.json({ ...tokenView(row), pool_sol: snap?.sol ?? null, pool_tokens: snap?.tokens ?? null });
+  return c.json({ ...tokenView(row), ...vol, pool_sol: snap?.sol ?? null, pool_tokens: snap?.tokens ?? null });
+}
+
+const DAY = 86_400;
+const now = () => Math.floor(Date.now() / 1000);
+
+/** Net SOL-reserve moves between pool snapshots: a lower bound on AMM volume (swaps are not indexed). */
+const AMM_MOVES = `SELECT t, ABS(sol - LAG(sol) OVER (PARTITION BY mint ORDER BY t)) AS d FROM pool_snaps`;
+
+/** SOL volume of one token: curve trades are exact; the AMM part (migrated tokens) is a lower bound. */
+async function tokenVolume(db: D1Database, mint: string, migrated: boolean) {
+  const since = now() - DAY;
+  const curve = await db
+    .prepare("SELECT COALESCE(SUM(sol), 0) AS all_sol, COALESCE(SUM(CASE WHEN ts >= ? THEN sol ELSE 0 END), 0) AS day_sol FROM trades WHERE mint = ?")
+    .bind(since, mint)
+    .first<{ all_sol: number; day_sol: number }>();
+  let amm = { all_sol: 0, day_sol: 0 };
+  if (migrated) {
+    const r = await db
+      .prepare(
+        `SELECT COALESCE(SUM(d), 0) AS all_sol, COALESCE(SUM(CASE WHEN t >= ? THEN d ELSE 0 END), 0) AS day_sol
+           FROM (${AMM_MOVES} WHERE mint = ?)`,
+      )
+      .bind(since, mint)
+      .first<{ all_sol: number; day_sol: number }>();
+    if (r) amm = r;
+  }
+  return {
+    vol_curve_sol: (curve?.all_sol ?? 0) / 1e9,
+    vol_curve_24h_sol: (curve?.day_sol ?? 0) / 1e9,
+    vol_amm_min_sol: amm.all_sol / 1e9,
+    vol_amm_24h_min_sol: amm.day_sol / 1e9,
+  };
+}
+
+/** GET /api/stats — platform totals: SOL volume (curve exact, AMM lower bound), trades, tokens. */
+export async function getStats(c: Context<AppEnv>): Promise<Response> {
+  const since = now() - DAY;
+  const [curve, amm, toks] = await c.env.DB.batch([
+    c.env.DB.prepare(
+      `SELECT COALESCE(SUM(sol), 0) AS all_sol, COUNT(*) AS n,
+              COALESCE(SUM(CASE WHEN ts >= ?1 THEN sol ELSE 0 END), 0) AS day_sol,
+              COALESCE(SUM(CASE WHEN ts >= ?1 THEN 1 ELSE 0 END), 0) AS day_n,
+              COUNT(DISTINCT trader) AS traders
+         FROM trades`,
+    ).bind(since),
+    c.env.DB.prepare(
+      `SELECT COALESCE(SUM(d), 0) AS all_sol, COALESCE(SUM(CASE WHEN t >= ? THEN d ELSE 0 END), 0) AS day_sol FROM (${AMM_MOVES})`,
+    ).bind(since),
+    c.env.DB.prepare(
+      "SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN status = 'migrated' THEN 1 ELSE 0 END), 0) AS migrated FROM tokens",
+    ),
+  ]);
+  const cr = curve.results[0] as { all_sol: number; n: number; day_sol: number; day_n: number; traders: number };
+  const ar = amm.results[0] as { all_sol: number; day_sol: number };
+  const tr = toks.results[0] as { n: number; migrated: number };
+  c.header("cache-control", "public, max-age=30");
+  return c.json({
+    vol_curve_sol: cr.all_sol / 1e9,
+    vol_curve_24h_sol: cr.day_sol / 1e9,
+    vol_amm_min_sol: ar.all_sol / 1e9,
+    vol_amm_24h_min_sol: ar.day_sol / 1e9,
+    trades: cr.n,
+    trades_24h: cr.day_n,
+    traders: cr.traders,
+    tokens: tr.n,
+    migrated: tr.migrated,
+  });
 }
 
 /** GET /api/tokens/:mint/trades */

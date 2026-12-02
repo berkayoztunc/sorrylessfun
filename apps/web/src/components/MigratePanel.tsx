@@ -86,7 +86,7 @@ export function MigratePanel({ mint, curve, onDone }: { mint: PublicKey; curve: 
   };
 
   return (
-    <div className="card !border-warn">
+    <div className="card !shadow-[0_0_0_1.5px_var(--warn)]">
       <div className="flex items-center gap-2">
         <span className="text-lg">🎓</span>
         <h3 className="font-semibold">Curve complete</h3>

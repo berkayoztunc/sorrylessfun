@@ -25,7 +25,7 @@ import { fmtNum, fmtPrice, fmtUsd, short, timeAgo, useLive, usePoll, useSolUsd }
 import { explorerAccount, explorerTx, clusterLabel } from "../solana";
 import { ProgressBar, TokenImage } from "../components/bits";
 import { Container, Sheet } from "../components/Layout";
-import { PriceChart } from "../components/Chart";
+import { PriceChart, type ChartMode, type ChartUnit } from "../components/Chart";
 import { TradePanel } from "../components/TradePanel";
 import { MigratePanel } from "../components/MigratePanel";
 import { SwapPanel } from "../components/SwapPanel";
@@ -61,6 +61,16 @@ function TokenView({ mint }: { mint: PublicKey }) {
   const [trades, setTrades] = useState<Trade[]>([]);
   const [candles, setCandles] = useState<Candle[]>([]);
   const [tf, setTf] = useState<string>("1m");
+  const [chartView, setChartView] = useState<{ mode: ChartMode; unit: ChartUnit }>(loadChartView);
+  const setView = (v: Partial<{ mode: ChartMode; unit: ChartUnit }>) =>
+    setChartView((c) => {
+      const n = { ...c, ...v };
+      try {
+        localStorage.setItem(CHART_VIEW_KEY, JSON.stringify(n));
+      } catch {}
+      return n;
+    });
+  const chartUsd = chartView.unit === "usd" && !!solUsd;
   const [solBal, setSolBal] = useState<bigint | null>(null);
   const [tokBal, setTokBal] = useState<bigint | null>(null);
   const [tick, setTick] = useState(0);
@@ -210,6 +220,7 @@ function TokenView({ mint }: { mint: PublicKey }) {
 
   const creator = curve?.creator.toBase58() ?? info?.creator ?? null;
   const vol = trades.reduce((a, t) => a + Number(t.sol), 0) / 1e9;
+  const allVol = info?.vol_curve_sol !== undefined ? info.vol_curve_sol + (info.vol_amm_min_sol ?? 0) : null;
   const first = trades.length ? trades[trades.length - 1].price : null;
   const change = migrated ? sinceMig : first && price ? (price - first) / first : null;
 
@@ -229,112 +240,143 @@ function TokenView({ mint }: { mint: PublicKey }) {
     );
   }
 
+  const mcapLabel = solUsd ? fmtUsd(mcap * solUsd) : `${fmtNum(mcap)} SOL`;
   return (
     <>
-      <Container className="pb-12 pt-8">
-        <Link to="/" className="font-pixel text-[11px] uppercase text-on-2 hover:text-on">
-          ← All tokens
-        </Link>
-        <div className="mt-6 grid items-end gap-8 lg:grid-cols-[1fr_auto]">
-          <div className="flex min-w-0 flex-col gap-6 sm:flex-row sm:items-end">
-            <TokenImage src={info?.image} alt={symbol} className="h-28 w-28 shrink-0 rounded-[18px]" />
-            <div className="min-w-0">
-              <div className="eyebrow-on">
-                ${symbol} · {status === "migrated" ? "on Lean AMM" : status === "complete" ? "ready to migrate" : "bonding curve"}
-              </div>
-              <h1 className="display mt-3 truncate text-[44px] text-on sm:text-[64px]">{name}</h1>
-              {info?.description && <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-on-2">{info.description}</p>}
-              <div className="mt-4 flex flex-wrap gap-2">
-                <AddrChip label="Mint" addr={mintStr} href={explorerAccount(mintStr, cfg.cluster)} />
-                {creator && <AddrChip label="Creator" addr={creator} href={explorerAccount(creator, cfg.cluster)} />}
-              </div>
+      <Container wide className="pb-6 pt-5">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+          <Link to="/" className="font-pixel text-[11px] uppercase text-on-2 hover:text-on" aria-label="All tokens">
+            ←
+          </Link>
+          <TokenImage src={info?.image} alt={symbol} className="h-14 w-14 shrink-0 rounded-[var(--radius-md)] shadow-[0_0_0_2px_var(--on-line)]" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="truncate font-display text-[26px] font-semibold leading-tight tracking-tight text-on sm:text-[30px]">{name}</h1>
+              <span className="font-mono text-sm text-on-2">${symbol}</span>
+              <span className="rounded-full bg-tile px-2.5 py-0.5 font-pixel text-[10px] uppercase tracking-[0.06em] text-on-2 shadow-[inset_0_0_0_1px_var(--on-line)]">
+                {status === "migrated" ? "On Lean AMM" : status === "complete" ? "Ready to migrate" : "Bonding curve"}
+              </span>
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <AddrChip label="Mint" addr={mintStr} href={explorerAccount(mintStr, cfg.cluster)} />
+              {creator && <AddrChip label="Creator" addr={creator} href={explorerAccount(creator, cfg.cluster)} />}
+              {info?.description && (
+                <span className="hidden max-w-md truncate text-[13px] text-on-3 md:inline" title={info.description}>
+                  {info.description}
+                </span>
+              )}
             </div>
           </div>
-          <div className="lg:text-right">
-            <div className="font-pixel text-[11px] uppercase text-on-2">Price · SOL</div>
-            <div className="mt-2 font-mono text-[34px] leading-none text-on">{fmtPrice(price)}</div>
+          <div className="flex items-end gap-6 text-right">
+            <div>
+              <div className="font-pixel text-[10px] uppercase text-on-3">Market cap</div>
+              <div className="mt-1 font-mono text-[24px] leading-none text-on">{mcapLabel}</div>
+            </div>
+            <div>
+              <div className="font-pixel text-[10px] uppercase text-on-3">Price · SOL</div>
+              <div className="mt-1 font-mono text-[24px] leading-none text-on">{fmtPrice(price)}</div>
+            </div>
             {change !== null && (
-              <div className={`mt-2 font-mono text-sm ${change >= 0 ? "text-on" : "text-[#ffb4b6]"}`}>
-                {change >= 0 ? "▲" : "▼"} {(Math.abs(change) * 100).toFixed(2)}% <span className="text-on-3">{migrated ? "since migration" : `over the last ${trades.length} trades`}</span>
+              <div title={migrated ? "since migration" : `over the last ${trades.length} trades`}>
+                <div className="font-pixel text-[10px] uppercase text-on-3">{migrated ? "Since mig." : `Last ${trades.length}`}</div>
+                <div className={`mt-1 font-mono text-[24px] leading-none ${change >= 0 ? "text-on" : "text-[#ffb4b6]"}`}>
+                  {change >= 0 ? "▲" : "▼"}
+                  {(Math.abs(change) * 100).toFixed(1)}%
+                </div>
               </div>
             )}
           </div>
         </div>
       </Container>
 
-      <Sheet>
-        <div>
-          <div className="grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
-            <Stat k={solUsd ? `Market cap · ${fmtNum(mcap)} SOL` : "Market cap"} v={solUsd ? fmtUsd(mcap * solUsd) : `${fmtNum(mcap)} SOL`} />
-            {migrated ? (
-              <>
-                <Stat k="SOL in pool" v={`${formatSol(pool!.resB, 2)} SOL`} />
-                <Stat k={`${symbol} in pool`} v={formatTokens(pool!.resA, 0)} />
+      <Sheet tight>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 space-y-6">
+            <div className="card !p-0">
+              <div className="grid grid-cols-2 divide-line sm:grid-cols-3 lg:grid-cols-4 lg:divide-x [&>*]:border-line [&>*]:px-5 [&>*]:py-3.5">
+                {migrated ? (
+                  <>
+                    <Stat k="SOL in pool" v={`${formatSol(pool!.resB, 2)}`} />
+                    <Stat k={`${symbol} in pool`} v={formatTokens(pool!.resA, 0)} />
+                  </>
+                ) : (
+                  <>
+                    <Stat k="Bonded · SOL" v={`${formatSol(realSol, 2)} / ${Number(TARGET) / 1e9}`} />
+                    <Stat
+                      k={`Volume · ${info?.vol_curve_sol !== undefined ? "24h" : `last ${trades.length}`}`}
+                      v={`${fmtNum(info?.vol_curve_24h_sol ?? vol)} SOL`}
+                      title={solUsd ? fmtUsd((info?.vol_curve_24h_sol ?? vol) * solUsd) : undefined}
+                    />
+                  </>
+                )}
                 <Stat
-                  k="Since migration"
-                  v={sinceMig === null ? "–" : `${sinceMig >= 0 ? "▲" : "▼"} ${(Math.abs(sinceMig) * 100).toFixed(2)}%`}
-                  tone={sinceMig === null ? undefined : sinceMig >= 0 ? "ok" : "danger"}
+                  k="Volume · all"
+                  v={allVol === null ? "–" : `${migrated ? "≥ " : ""}${fmtNum(allVol)} SOL`}
+                  title={
+                    allVol === null
+                      ? "needs the updated Worker"
+                      : `${solUsd ? fmtUsd(allVol * solUsd) + " · " : ""}${migrated ? "curve trades exact, AMM swaps estimated from 30 s pool snapshots (a lower bound)" : "every curve trade"}`
+                  }
                 />
-              </>
-            ) : (
-              <>
-                <Stat k="Bonded" v={`${formatSol(realSol, 2)} SOL`} />
-                <Stat k="Tokens sold" v={formatTokens(sold, 0)} />
-                <Stat k={`Volume · last ${trades.length}`} v={`${fmtNum(vol)} SOL`} />
-              </>
-            )}
-            <Stat k="Fee" v="0%" accent />
-          </div>
-          <div className="mt-8">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="font-pixel text-[11px] uppercase text-muted">{migrated ? "Lean AMM pool" : "Bonding curve"}</span>
-              <span className="font-mono text-xs text-ink-2">
-                {migrated
-                  ? `bonded ${Number(TARGET) / 1e9} SOL → ${formatSol(pool!.resB, 2)} SOL in pool now (${poolSolDelta >= 0n ? "+" : "−"}${formatSol(poolSolDelta >= 0n ? poolSolDelta : -poolSolDelta, 2)}) · 0% fee, LP burned`
-                  : curve?.migrated
-                    ? "complete · migrated to a 0%-fee Lean AMM pool, LP burned"
-                    : `${formatSol(realSol, 2)} / ${Number(TARGET) / 1e9} SOL · ${formatSol(TARGET - realSol, 2)} SOL to migration`}
-              </span>
+                <Stat k="Fee" v="0%" accent />
+              </div>
+              <div className="border-t border-line px-5 py-3">
+                <div className="mb-1.5 flex items-center justify-between gap-2 font-mono text-[11px] text-ink-2">
+                  <span className="font-pixel uppercase text-muted">{migrated ? "Lean AMM pool" : "Bonding curve"}</span>
+                  <span className="truncate">
+                    {migrated
+                      ? `${Number(TARGET) / 1e9} SOL → ${formatSol(pool!.resB, 2)} SOL now (${poolSolDelta >= 0n ? "+" : "−"}${formatSol(poolSolDelta >= 0n ? poolSolDelta : -poolSolDelta, 2)}) · LP burned`
+                      : curve?.migrated
+                        ? "complete · migrated, LP burned"
+                        : `${(prog * 100).toFixed(1)}% · ${formatSol(TARGET - realSol, 2)} SOL to migration`}
+                  </span>
+                </div>
+                {migrated ? <PoolBar sol={pool!.resB} /> : <ProgressBar value={prog} label={false} />}
+              </div>
             </div>
-            {migrated ? (
-              <PoolBar sol={pool!.resB} />
-            ) : (
-              <ProgressBar value={prog} label={false} />
-            )}
-          </div>
-        </div>
 
-        <div className="mt-14 grid gap-12 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <div className="min-w-0 space-y-14">
-            <div className="card">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="font-display text-lg font-semibold">${symbol} / SOL</div>
-                  <div className="font-mono text-xs text-muted">
-                    {curve?.migrated
-                      ? "bonding curve, then the pool price sampled every 30 s"
-                      : "candles from every trade · on-chain state refreshed every 5 s"}
+            <div className="card !p-4 sm:!p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="font-display text-[15px] font-semibold" title={curve?.migrated ? "bonding curve, then the pool price sampled every 30 s" : "candles from every trade"}>
+                  ${symbol} {chartView.mode === "mcap" ? "market cap" : "price"} · {chartUsd ? "USD" : "SOL"}
+                  {chartUsd && <span className="ml-2 font-mono text-[11px] font-normal text-muted">at current SOL price</span>}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="seg">
+                    {(["price", "mcap"] as const).map((m) => (
+                      <button key={m} onClick={() => setView({ mode: m })} className={chartView.mode === m ? "on" : ""}>
+                        {m === "mcap" ? "MCap" : "Price"}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="seg">
+                    {(["sol", "usd"] as const).map((u) => (
+                      <button
+                        key={u}
+                        onClick={() => setView({ unit: u })}
+                        disabled={u === "usd" && !solUsd}
+                        className={(u === "usd" ? chartUsd : !chartUsd) ? "on" : ""}
+                      >
+                        {u.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="seg">
+                    {tfs.map((t) => (
+                      <button key={t} onClick={() => setTf(t)} className={tf === t ? "on" : ""}>
+                        {t}
+                      </button>
+                    ))}
                   </div>
                 </div>
-                <div className="flex gap-1">
-                  {tfs.map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => setTf(t)}
-                      className={`rounded-full px-2.5 py-1 font-mono text-xs transition ${tf === t ? "bg-ink text-sheet" : "text-ink-2 hover:bg-panel hover:text-ink"}`}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
               </div>
-              <PriceChart candles={candles} seconds={tf.endsWith("s")} />
+              <PriceChart candles={candles} seconds={tf.endsWith("s")} mode={chartView.mode} unit={chartView.unit} solUsd={solUsd} />
             </div>
 
             {!isMigrated && (
             <div className="card">
-              <div className="mb-4 flex items-center justify-between">
-                <span className="font-display text-lg font-semibold">Trades</span>
+              <div className="mb-3 flex items-center justify-between">
+                <span className="font-display text-[15px] font-semibold">Trades</span>
                 <span className="font-pixel text-[11px] uppercase text-muted">{trades.length} latest</span>
               </div>
               <div className="overflow-x-auto">
@@ -358,7 +400,7 @@ function TokenView({ mint }: { mint: PublicKey }) {
                           </a>
                         </td>
                         <td>
-                          <span className={t.side === "buy" ? "text-ok" : "text-danger"}>{t.side}</span>
+                          <span className={`rounded-[4px] px-1.5 py-0.5 font-pixel text-[10px] uppercase ${t.side === "buy" ? "bg-up/15 text-up" : "bg-down/15 text-down"}`}>{t.side}</span>
                         </td>
                         <td className="text-right text-ink">{formatSol(BigInt(t.sol), 4)}</td>
                         <td className="text-right text-ink-2">{formatTokens(BigInt(t.tokens), 0)}</td>
@@ -384,7 +426,7 @@ function TokenView({ mint }: { mint: PublicKey }) {
             )}
           </div>
 
-          <aside className="space-y-10 lg:sticky lg:top-24 lg:h-fit">
+          <aside className="space-y-4 lg:sticky lg:top-20 lg:h-fit">
             {!curve && !curveMissing && <div className="card pb-6 text-center font-mono text-sm text-muted">$ loading on-chain state…</div>}
             {curve && curve.trading && !curve.complete && (
               <TradePanel mint={mint} curve={curve} solBalance={solBal} tokenBalance={tokBal} symbol={symbol} onDone={refresh} />
@@ -395,14 +437,27 @@ function TokenView({ mint }: { mint: PublicKey }) {
             )}
             {curve && curve.migrated && !pool && <div className="card pb-6 text-center font-mono text-sm text-muted">$ loading pool…</div>}
             {publicKey && tokBal !== null && (
-              <div className="card flex items-center justify-between">
+              <div className="flex items-center justify-between rounded-[var(--radius-md)] bg-panel px-4 py-3">
                 <span className="font-pixel text-[11px] uppercase text-muted">Your ${symbol}</span>
-                <span className="font-mono text-lg">{formatTokens(tokBal, 2)}</span>
+                <span className="font-mono">
+                  {formatTokens(tokBal, 2)}
+                  {price > 0 && tokBal > 0n && (
+                    <span className="ml-2 text-xs text-muted">
+                      ≈ {solUsd ? fmtUsd((Number(tokBal) / 1e6) * price * solUsd) : `${fmtNum((Number(tokBal) / 1e6) * price)} SOL`}
+                    </span>
+                  )}
+                </span>
               </div>
             )}
-            <div className="card">
-              <div className="eyebrow">Proven for this token</div>
-              <ul className="mt-4 space-y-3 text-sm">
+            <details className="card group !p-0" open={false}>
+              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3.5">
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  <span className="h-2 w-2 rounded-full bg-ok" /> Proven for this token
+                </span>
+                <span className="font-mono text-xs text-muted transition group-open:rotate-180">▾</span>
+              </summary>
+              <div className="border-t border-line px-5 pb-5 pt-4">
+              <ul className="space-y-3 text-sm">
                 <Guarantee text="No fee: every lamport you pay goes into the curve." thm="zero_fee" />
                 <Guarantee text="Your buy gets exactly the proven amount, or the transaction fails." thm="buy_ok_math" />
                 <Guarantee text="Every holder can always sell back; the curve can pay them all." thm="sell_solvent" />
@@ -412,8 +467,9 @@ function TokenView({ mint }: { mint: PublicKey }) {
               <Link to="/proofs" className="mt-5 inline-block font-mono text-xs text-accent hover:underline">
                 all {THEOREMS_PROVEN} theorems →
               </Link>
-            </div>
-            <div className="card-2 space-y-2.5 font-mono text-xs">
+              </div>
+            </details>
+            <div className="space-y-2 px-1 font-mono text-[11.5px]">
               <Fact k="mint authority" v={curve?.migrated ? "none (locked)" : "curve PDA"} />
               <Fact k="freeze authority" v="none" />
               <Fact k="supply at migration" v="≤ 1.073B, fixed" />
@@ -489,12 +545,13 @@ function Fact({ k, v }: { k: string; v: React.ReactNode }) {
   );
 }
 
-function Stat({ k, v, accent, tone }: { k: string; v: string; accent?: boolean; tone?: "ok" | "danger" }) {
+function Stat({ k, v, sub, title, accent, tone }: { k: string; v: string; sub?: string; title?: string; accent?: boolean; tone?: "ok" | "danger" }) {
   const color = tone === "danger" ? "text-danger" : accent || tone === "ok" ? "text-ok" : "text-ink";
   return (
-    <div>
-      <div className="text-[13px] text-muted">{k}</div>
-      <div className={`mt-2 truncate font-mono text-xl ${color}`}>{v}</div>
+    <div className="stat" title={title}>
+      <div className="stat-k">{k}</div>
+      <div className={`stat-v ${color}`}>{v}</div>
+      {sub && <div className="stat-sub">{sub}</div>}
     </div>
   );
 }
@@ -510,4 +567,16 @@ function PoolBar({ sol }: { sol: bigint }) {
       <div className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${(start / max) * 100}%` }} title={`${start} SOL at migration`} />
     </div>
   );
+}
+
+const CHART_VIEW_KEY = "sorryless.chart";
+
+/** The chart's Price/MCap and SOL/USD choice; market cap in USD by default. */
+function loadChartView(): { mode: ChartMode; unit: ChartUnit } {
+  try {
+    const v = JSON.parse(localStorage.getItem(CHART_VIEW_KEY) ?? "null") as { mode?: string; unit?: string } | null;
+    return { mode: v?.mode === "price" ? "price" : "mcap", unit: v?.unit === "sol" ? "sol" : "usd" };
+  } catch {
+    return { mode: "mcap", unit: "usd" };
+  }
 }

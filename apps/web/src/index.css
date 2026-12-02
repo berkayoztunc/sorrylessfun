@@ -18,18 +18,21 @@
   --btn-on-bg: #ffffff;
   --btn-on-ink: #0002fd;
   --sheet: #ffffff;
-  --panel: #f0f1ff;
-  --panel-2: #e1e2ff;
-  --panel-3: #c9cbff;
+  --panel: #f3f4fb;
+  --panel-2: #e6e8f7;
+  --panel-3: #cfd3f2;
   --ink: #07093f;
-  --ink-2: #3f4386;
-  --muted: #7477b2;
-  --line: rgba(7, 9, 63, 0.12);
+  --ink-2: #3a3f7a;
+  --muted: #5f6399;
+  --line: rgba(7, 9, 63, 0.09);
   --accent: #0002fd;
   --brand: #0002fd;
   --ok: #00a86b;
   --danger: #e5484d;
   --warn: #b7791f;
+  --up: #12b886;
+  --down: #f04f5a;
+  --card-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(7, 9, 63, 0.04), 0 8px 24px -16px rgba(7, 9, 63, 0.18);
   --term: #0002fd;
   --term-ink: #ffffff;
   --term-dim: rgba(255, 255, 255, 0.7);
@@ -53,13 +56,16 @@
   --panel-3: #262a7e;
   --ink: #eef0ff;
   --ink-2: #b2b5ec;
-  --muted: #8084c8;
-  --line: rgba(255, 255, 255, 0.14);
+  --muted: #9195d4;
+  --line: rgba(255, 255, 255, 0.11);
   --accent: #7075ff;
   --brand: #0002fd;
   --ok: #3fe0a0;
   --danger: #ff7b7f;
   --warn: #fcd34d;
+  --up: #3fe0a0;
+  --down: #ff6b72;
+  --card-shadow: 0 0 0 1px var(--line), 0 12px 32px -18px rgba(0, 0, 0, 0.6);
   --term: #02031c;
   --term-ink: #b2b5ec;
   --term-dim: #8084c8;
@@ -94,6 +100,8 @@
   --color-term-dim: var(--term-dim);
   --color-hl: var(--hl);
   --color-tile: var(--tile);
+  --color-up: var(--up);
+  --color-down: var(--down);
 }
 
 @theme {
@@ -101,6 +109,11 @@
   --font-display: "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-pixel: "Geist Mono", ui-monospace, "SF Mono", monospace;
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-2xl: 28px;
 }
 
 html,
@@ -123,16 +136,16 @@ h3 {
   color: #fff;
 }
 
-/* an open block: no fill, no frame, just a rule on top */
+/* a framed block on the sheet: hairline ring, soft shadow, rounded */
 @utility card {
-  @apply border-t border-ink pt-5 text-ink;
+  @apply rounded-[var(--radius-lg)] bg-sheet p-5 text-ink shadow-(--card-shadow) sm:p-6;
 }
 @utility card-2 {
   @apply border-t border-line pt-4 text-ink;
 }
 /* a soft field (inputs, quotes) inside an open block */
 @utility well {
-  @apply rounded-[12px] bg-panel text-ink;
+  @apply rounded-[var(--radius-md)] bg-panel text-ink;
 }
 /* table without row rules: airy rows, soft hover */
 @utility tbl {
@@ -160,9 +173,8 @@ h3 {
   padding: 0 0.08em;
 }
 
-/* square buttons with a hard offset shadow */
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-[8px] px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] px-5 py-3 text-sm font-semibold transition outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-transparent active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-primary {
   @apply btn bg-brand text-white hover:opacity-90 active:opacity-80;
@@ -181,7 +193,7 @@ h3 {
   @apply btn bg-danger text-white hover:opacity-90 active:opacity-80;
 }
 @utility input {
-  @apply w-full rounded-[10px] border-0 bg-panel px-3.5 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:shadow-[inset_0_0_0_2px_var(--accent)];
+  @apply w-full rounded-[var(--radius-md)] border-0 bg-panel px-3.5 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:shadow-[inset_0_0_0_2px_var(--accent)];
 }
 @utility label {
   @apply mb-1.5 block font-pixel text-[11px] uppercase tracking-wider text-muted;
@@ -200,12 +212,52 @@ h3 {
   line-height: 0.98;
 }
 @utility terminal {
-  @apply overflow-x-auto rounded-[12px] bg-term p-4 font-mono text-[12.5px] leading-relaxed text-term-ink;
+  @apply overflow-x-auto rounded-[var(--radius-md)] bg-term p-4 font-mono text-[12.5px] leading-relaxed text-term-ink;
 }
 @utility chip {
   @apply rounded-[6px] px-2 py-1 text-[11px] font-semibold;
 }
+/* segmented control: a pill track, the chosen option raised */
+@utility seg {
+  @apply inline-flex items-center gap-0.5 rounded-full bg-panel p-0.5;
+  & > button {
+    @apply rounded-full px-2.5 py-1 font-mono text-xs text-ink-2 transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  & > button.on {
+    @apply bg-sheet text-ink shadow-[0_0_0_1px_var(--line),0_1px_2px_rgba(0,0,0,0.08)];
+  }
+}
+/* key figure: small label, mono value, optional second line */
+@utility stat {
+  @apply min-w-0;
+  & .stat-k {
+    @apply truncate font-pixel text-[10.5px] uppercase tracking-[0.06em] text-muted;
+  }
+  & .stat-v {
+    @apply mt-1 truncate font-mono text-[17px] tabular-nums;
+  }
+  & .stat-sub {
+    @apply mt-0.5 truncate font-mono text-xs text-muted;
+  }
+}
 
+
+/* hero: the headline accent shimmers now and then */
+.hero-shine {
+  background: linear-gradient(90deg, var(--hl) 0%, var(--hl) 40%, var(--on) 50%, var(--hl) 60%, var(--hl) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shine 6s ease-in-out infinite;
+}
+@keyframes shine {
+  0%, 60% { background-position: 100% 0; }
+  100% { background-position: -150% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-shine { animation: none; }
+}
 
 /* segmented, pixel-style progress */
 .pixel-bar {
@@ -351,4 +403,8 @@ h3 {
 }
 .wallet-adapter-modal-button-close:hover svg {
   fill: var(--ink) !important;
+}
+
+summary::-webkit-details-marker {
+  display: none;
 }

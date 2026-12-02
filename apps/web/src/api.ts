@@ -29,6 +29,24 @@ export interface TokenRow {
   /** latest pool reserves (migrated tokens; sampled every 30 s by the Worker) */
   pool_sol?: number | null;
   pool_tokens?: number | null;
+  /** SOL volume (GET /api/tokens/:mint only): curve trades exact, AMM a lower bound from pool snapshots */
+  vol_curve_sol?: number;
+  vol_curve_24h_sol?: number;
+  vol_amm_min_sol?: number;
+  vol_amm_24h_min_sol?: number;
+}
+
+/** GET /api/stats: platform totals. AMM swaps are not indexed, so the AMM volume is a lower bound. */
+export interface PlatformStats {
+  vol_curve_sol: number;
+  vol_curve_24h_sol: number;
+  vol_amm_min_sol: number;
+  vol_amm_24h_min_sol: number;
+  trades: number;
+  trades_24h: number;
+  traders: number;
+  tokens: number;
+  migrated: number;
 }
 
 export interface Trade {
@@ -93,6 +111,7 @@ export const api = {
   },
   trades: (mint: string, limit = 50) => fetch(`/api/tokens/${mint}/trades?limit=${limit}`).then((r) => json<{ items: Trade[] }>(r)),
   candles: (mint: string, tf: string) => fetch(`/api/tokens/${mint}/candles?tf=${tf}`).then((r) => json<{ tf: string; items: Candle[] }>(r)),
+  stats: () => fetch("/api/stats").then((r) => json<PlatformStats>(r)),
   upload: (file: File) => {
     const fd = new FormData();
     fd.set("file", file);

@@ -5,8 +5,7 @@ import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { ammSwapOut, ammSwapTx, formatSol, formatTokens, parseUnits, withSlippage, type PoolState } from "@sorryless/sdk";
 import { useConfig } from "../config";
 import { explorerAccount, explorerTx, sendAndConfirm } from "../solana";
-import { Spinner } from "./bits";
-import { Row, SlippageInput } from "./TradePanel";
+import { AmountPresets, Row, SideTabs, SlippageInput, TradeButton } from "./TradePanel";
 
 export function SwapPanel({
   poolAddress,
@@ -78,52 +77,68 @@ export function SwapPanel({
     }
   };
 
+  const insufficient =
+    quote && !("error" in quote)
+      ? side === "buy"
+        ? solBalance !== null && quote.amountIn + 10_000_000n > solBalance
+        : tokenBalance !== null && quote.amountIn > tokenBalance
+      : false;
+  const getSym = side === "buy" ? symbol : "SOL";
+  const fmtOut = (x: bigint) => (side === "buy" ? formatTokens(x, 2) : formatSol(x, 6));
+
   return (
-    <div className="card">
-      <div className="mb-3 flex items-center justify-between">
-        <h3 className="font-semibold">Swap on Lean AMM</h3>
-        <a className="text-xs text-accent hover:underline" href={explorerAccount(poolAddress.toBase58(), cfg.cluster)} target="_blank" rel="noreferrer">
-          Pool ↗
+    <div className="card !p-4">
+      <div className="mb-3 flex items-center justify-between px-1">
+        <h3 className="text-sm font-semibold">Swap on Lean AMM</h3>
+        <a className="font-mono text-[11px] text-accent hover:underline" href={explorerAccount(poolAddress.toBase58(), cfg.cluster)} target="_blank" rel="noreferrer">
+          pool ↗
         </a>
       </div>
-      <div className="well grid grid-cols-2 gap-1 p-1">
-        {(["buy", "sell"] as const).map((s) => (
-          <button
-            key={s}
-            onClick={() => {
-              setSide(s);
-              setAmount("");
-            }}
-            className={`rounded-[9px] py-2.5 text-sm font-semibold capitalize transition ${
-              side === s ? (s === "buy" ? "bg-ok text-white" : "bg-danger text-white") : "text-muted hover:text-ink"
-            }`}
-          >
-            {s}
-          </button>
-        ))}
+      <SideTabs
+        side={side}
+        onPick={(s) => {
+          if (s === side) return;
+          setSide(s);
+          setAmount("");
+          setError(null);
+        }}
+      />
+      <div className="well mt-3 p-3.5">
+        <div className="flex justify-between text-[11px] text-muted">
+          <span>You pay</span>
+          <span className="font-mono">
+            Bal {side === "buy" ? (solBalance !== null ? `${formatSol(solBalance, 4)} SOL` : "—") : tokenBalance !== null ? formatTokens(tokenBalance, 2) : "—"}
+          </span>
+        </div>
+        <div className="mt-1.5 flex items-center gap-3">
+          <input
+            className="min-w-0 flex-1 bg-transparent font-display text-[26px] font-semibold text-ink outline-none placeholder:text-muted/50"
+            inputMode="decimal"
+            placeholder="0"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+          <span className="shrink-0 rounded-full bg-sheet px-3 py-1 text-sm font-semibold text-ink shadow-[0_0_0_1px_var(--line)]">{side === "buy" ? "SOL" : symbol}</span>
+        </div>
       </div>
-      <div className="mb-1.5 mt-4 flex justify-between text-xs text-muted">
-        <span>Amount ({side === "buy" ? "SOL" : symbol})</span>
-        <span>
-          Balance:{" "}
-          {side === "buy" ? (solBalance !== null ? `${formatSol(solBalance, 4)} SOL` : "–") : tokenBalance !== null ? formatTokens(tokenBalance) : "–"}
+      <AmountPresets side={side} amount={amount} setAmount={setAmount} solBalance={solBalance} tokenBalance={tokenBalance} />
+
+      <div className="mt-3 flex items-center justify-between px-1 text-sm">
+        <span className="text-muted">You receive</span>
+        <span className={`font-mono ${quote && !("error" in quote) ? "text-ink" : "text-muted"}`}>
+          {quote && !("error" in quote) ? fmtOut(quote.out) : "0"} <span className="text-muted">{getSym}</span>
         </span>
       </div>
-      <input className="input text-lg" inputMode="decimal" placeholder="0.0" value={amount} onChange={(e) => setAmount(e.target.value)} />
-      <div className="mt-3">
-        <SlippageInput bps={bps} setBps={setBps} />
-      </div>
-      <div className="mt-4 space-y-1.5 font-mono text-xs">
-        <Row k="Pool reserves" v={`${formatTokens(pool.resA, 0)} ${symbol} / ${formatSol(pool.resB, 2)} SOL`} />
-        <Row k="Price" v={`${priceSol.toExponential(3)} SOL`} />
-        <Row k="Pool fee" v={`${pool.fee / 100}%`} accent />
+      <div className="mt-2 space-y-1 border-t border-line px-1 pt-2.5 text-xs">
         {quote && "error" in quote && <div className="text-danger">{quote.error}</div>}
-        {quote && !("error" in quote) && (
-          <>
-            <Row k="You receive" v={side === "buy" ? `${formatTokens(quote.out)} ${symbol}` : `${formatSol(quote.out, 6)} SOL`} />
-            <Row k="Minimum received" v={side === "buy" ? `${formatTokens(quote.minOut)} ${symbol}` : `${formatSol(quote.minOut, 6)} SOL`} />
-          </>
-        )}
+        {quote && !("error" in quote) && <Row k="Minimum" v={`${fmtOut(quote.minOut)} ${getSym}`} />}
+        <Row k="Price" v={`${priceSol.toExponential(3)} SOL`} />
+        <Row k="Pool" v={`${formatTokens(pool.resA, 0)} / ${formatSol(pool.resB, 2)} SOL`} />
+        <Row k="Pool fee" v={`${pool.fee / 100}%`} accent />
+        <div className="flex items-center justify-between pt-0.5">
+          <span className="text-muted">Slippage</span>
+          <SlippageInput bps={bps} setBps={setBps} />
+        </div>
       </div>
       {error && <div className="mt-3 border-l-2 border-danger pl-3 text-xs text-danger">{error}</div>}
       {sig && (
@@ -131,25 +146,17 @@ export function SwapPanel({
           Confirmed — view transaction ↗
         </a>
       )}
-      <button
-        className={`${side === "buy" ? "btn-primary" : "btn-danger"} mt-4 w-full py-3`}
-        disabled={busy || (!!wallet.publicKey && (!quote || "error" in quote))}
+      <TradeButton
+        side={side}
+        busy={busy}
+        status={status}
+        disabled={busy || (!!wallet.publicKey && (!quote || "error" in quote || insufficient))}
         onClick={submit}
-      >
-        {busy ? (
-          <>
-            <Spinner /> {status}
-          </>
-        ) : !wallet.publicKey ? (
-          "Connect wallet"
-        ) : (
-          `Swap ${side === "buy" ? "SOL → " + symbol : symbol + " → SOL"}`
-        )}
-      </button>
-      <a className="btn-ghost mt-2 w-full py-3" href="https://amm.leanclient.app/" target="_blank" rel="noreferrer">
-        Lean AMM ↗
+        label={!wallet.publicKey ? "Connect a wallet" : insufficient ? "Insufficient balance" : `${side === "buy" ? "Buy" : "Sell"} ${symbol}`}
+      />
+      <a className="mt-3 block text-center font-mono text-[11px] text-muted hover:text-accent" href="https://amm.leanclient.app/" target="_blank" rel="noreferrer">
+        same pool on the Lean AMM site ↗
       </a>
-      <p className="mt-2 text-center text-xs text-muted">Same pool, also tradable on the Lean AMM site.</p>
     </div>
   );
 }

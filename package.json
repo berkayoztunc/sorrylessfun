@@ -4,6 +4,8 @@
   "scripts": {
     "build:web": "pnpm -C apps/web build",
     "dev": "pnpm build:web && pnpm -C apps/worker dev",
+    "dev:prod-api": "API_TARGET=https://sorryless.fun pnpm -C apps/web dev",
+    "dev:remote-worker": "pnpm -C apps/worker exec wrangler dev --env production --remote --port 8787",
     "deploy": "pnpm build:web && pnpm -C apps/worker run deploy",
     "deploy:mainnet": "pnpm build:web && pnpm -C apps/worker run deploy:mainnet",
     "test": "pnpm -r test",

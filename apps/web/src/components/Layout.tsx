@@ -24,15 +24,15 @@ export function Logo({ className = "h-7 w-7" }: { className?: string }) {
 }
 
 /** Page-width content on the page itself (heroes). */
-export function Container({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`mx-auto max-w-6xl px-5 ${className}`}>{children}</div>;
+export function Container({ children, className = "", wide = false }: { children: ReactNode; className?: string; wide?: boolean }) {
+  return <div className={`mx-auto px-5 ${wide ? "max-w-7xl" : "max-w-6xl"} ${className}`}>{children}</div>;
 }
 
 /** A full-bleed band of the sheet colour (white on blue, navy at night) holding a page's content. */
-export function Sheet({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function Sheet({ children, className = "", tight = false }: { children: ReactNode; className?: string; tight?: boolean }) {
   return (
-    <section className={`bg-sheet text-ink ${className}`}>
-      <div className="mx-auto max-w-6xl px-5 py-14 sm:py-20">{children}</div>
+    <section className={`rounded-t-[var(--radius-2xl)] bg-sheet text-ink ${className}`}>
+      <div className={`mx-auto px-5 ${tight ? "max-w-7xl py-6 sm:py-8" : "max-w-6xl py-14 sm:py-20"}`}>{children}</div>
     </section>
   );
 }

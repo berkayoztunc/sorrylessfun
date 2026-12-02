@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { THEOREMS_PROVEN } from "@sorryless/sdk";
-import { api, type LiveMessage, type TokenRow } from "../api";
-import { ProgressBar, StatusBadge, TokenCard, TokenImage, Spinner } from "../components/bits";
+import { api, type LiveMessage, type PlatformStats, type TokenRow, type Trade } from "../api";
+import { StatusBadge, TokenCard, TokenImage, Spinner } from "../components/bits";
 import { Container, Sheet } from "../components/Layout";
-import { fmtNum, fmtUsd, short, timeAgo, useLive, useSolUsd } from "../hooks";
+import { fmtNum, fmtUsd, short, timeAgo, useLive, usePoll, useSolUsd } from "../hooks";
 import { useConfig } from "../config";
-import { clusterLabel, explorerAccount } from "../solana";
+import { clusterLabel } from "../solana";
 
 const SORTS = [
   { id: "new", label: "New" },
   { id: "mcap", label: "Market cap" },
   { id: "progress", label: "Progress" },
+  { id: "active", label: "Active" },
 ] as const;
 const STATUSES = [
   { id: "", label: "All" },
@@ -31,7 +32,8 @@ export function Home() {
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [view, setView] = useState<"list" | "grid">("list");
+  const [recent, setRecent] = useState<Trade[]>([]);
+  const [view, setView] = useState<"list" | "grid">("grid");
   const navigate = useNavigate();
   const shown = useMemo(() => {
     const k = q.trim().toLowerCase();
@@ -80,6 +82,7 @@ export function Home() {
           ),
         );
         setFlash(m.trade.mint);
+        setRecent((r) => [m.trade, ...r.filter((x) => x.sig !== m.trade.sig)].slice(0, 12));
         setTimeout(() => setFlash((f) => (f === m.trade.mint ? null : f)), 1200);
       } else if (m.type === "token") {
         setItems((prev) => {
@@ -96,110 +99,76 @@ export function Home() {
 
   return (
     <>
-      <Container className="grid items-center gap-12 pb-14 pt-14 lg:grid-cols-[1.2fr_1fr]">
-        <div>
-          <Link
-            to="/proofs"
-            className="inline-flex items-center gap-2.5 rounded-full bg-tile py-1.5 pl-2 pr-4 font-pixel text-[11.5px] uppercase tracking-[0.06em] text-on-2 shadow-[inset_0_0_0_1px_var(--on-line)] transition hover:text-on"
-          >
-            <span className="rounded-full bg-on px-2 py-0.5 text-page">Lean 4</span>
-            {THEOREMS_PROVEN} theorems · 0 sorry · {clusterLabel(cfg.cluster)}
-            <span aria-hidden>→</span>
-          </Link>
-          <h1 className="display mt-7 text-[54px] text-on sm:text-[80px]">
-            Launch a token.
-            <br />
-            <span className="text-hl">Nobody takes a cut.</span>
-          </h1>
-          <p className="mt-7 max-w-xl text-[18px] leading-relaxed text-on-2">
-            One transaction puts your token on a bonding curve that is <span className="text-on">written and proven in Lean 4</span>.
-            No fee to launch, none to trade, none on the pool it graduates to at 85 SOL, where the liquidity is locked for ever.
-          </p>
-          <div className="mt-9 flex flex-wrap items-center gap-4">
-            <Link to="/create" className="btn-on px-6 text-[15px]">
-              Launch a token →
+      <Container className="pb-8 pt-8 sm:pt-10">
+        <div className="grid items-center gap-8 lg:grid-cols-[1.1fr_1fr]">
+          <div>
+            <Link
+              to="/proofs"
+              className="inline-flex items-center gap-2.5 rounded-full bg-tile py-1 pl-1.5 pr-3.5 font-pixel text-[11px] uppercase tracking-[0.06em] text-on-2 shadow-[inset_0_0_0_1px_var(--on-line)] transition hover:text-on"
+            >
+              <span className="rounded-full bg-on px-2 py-0.5 text-page">Lean 4</span>
+              {THEOREMS_PROVEN} theorems · 0 sorry · {clusterLabel(cfg.cluster)}
+              <span aria-hidden>→</span>
             </Link>
-            <Link to="/proofs" className="btn-ghost-on text-[15px]">
-              Read the proofs
-            </Link>
+            <h1 className="display mt-5 text-[40px] text-on sm:text-[56px]">
+              Launch a token.
+              <br />
+              <span className="hero-shine">Nobody takes a cut.</span>
+            </h1>
+            <p className="mt-4 max-w-lg text-[15.5px] leading-relaxed text-on-2">
+              A bonding curve <span className="text-on">proven in Lean 4</span>. 0% to launch, 0% to trade, graduates at 85 SOL to a
+              0%-fee pool with the LP burned.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link to="/create" className="btn-on px-6">
+                Launch a token →
+              </Link>
+              <Link to="/proofs" className="btn-ghost-on">
+                Read the proofs
+              </Link>
+            </div>
+            <HeroFigures items={items} solUsd={solUsd} />
           </div>
-          <ul className="mt-10 grid max-w-xl gap-x-6 gap-y-4 sm:grid-cols-3">
-            {[
-              ["0 SOL", "to launch, only rent"],
-              ["0%", "on every buy and sell"],
-              ["LP burned", "at 85 SOL, on Lean AMM"],
-            ].map(([k, v]) => (
-              <li key={k} className="border-l-2 border-hl pl-3">
-                <div className="font-mono text-[17px] text-on">{k}</div>
-                <div className="mt-0.5 text-[12.5px] text-on-3">{v}</div>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <PixelCurve featured={[...items].filter((x) => x.status !== "migrated").sort((x, y) => y.progress - x.progress)[0]} />
-      </Container>
-
-      <Container className="pb-16">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <Stat
-            label="Network"
-            value={
-              <span className="flex items-center gap-2">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok opacity-70" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-ok" />
-                </span>
-                {clusterLabel(cfg.cluster)}
-              </span>
-            }
-            sub="live"
-          />
-          <Stat label="Program" value={cfg.programId ? short(cfg.programId) : "—"} sub="view on Solscan ↗" href={cfg.programId ? explorerAccount(cfg.programId, cfg.cluster) : undefined} />
-          <Stat label="Curves" value={String(items.length)} sub={`${items.filter((x) => x.status === "migrated").length} graduated`} />
-          <Stat label="Fees" value="0%" sub="curve and pool" accent />
-          <Stat label="Binary" value="17.8 KB" sub="sBPF v3, no heap" />
-          <Stat label="Theorems" value={String(THEOREMS_PROVEN)} sub="kernel-checked ↗" to="/proofs" />
+          <FeaturedCurve featured={[...items].filter((x) => x.status !== "migrated").sort((x, y) => y.progress - x.progress)[0]} solUsd={solUsd} />
         </div>
       </Container>
+      <Ticker items={items} trades={recent} solUsd={solUsd} />
 
       <Sheet>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="mr-auto flex items-baseline gap-2">
-            <h2 className="text-xl font-semibold tracking-tight">Tokens</h2>
-            <span className="font-mono text-xs text-muted">{shown.length}</span>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <div className="eyebrow">Live on {clusterLabel(cfg.cluster)}</div>
+            <h2 className="mt-1.5 flex items-baseline gap-2 font-display text-[28px] font-semibold tracking-tight">
+              Tokens <span className="font-mono text-sm font-normal text-muted">{shown.length}</span>
+            </h2>
           </div>
-          <input
-            className="input w-full sm:w-64"
-            placeholder="Search name, symbol or mint"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <div className="flex gap-1">
+          <label className="relative w-full sm:w-72">
+            <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="9" cy="9" r="6" />
+              <path d="m14 14 4 4" strokeLinecap="round" />
+            </svg>
+            <input className="input pl-10" placeholder="Search name, symbol or mint" value={q} onChange={(e) => setQ(e.target.value)} />
+          </label>
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div className="seg" aria-label="Sort">
             {SORTS.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => setSort(s.id)}
-                className={`rounded-full px-3.5 py-1.5 text-sm transition ${sort === s.id ? "bg-ink text-sheet" : "text-ink-2 hover:bg-panel hover:text-ink"}`}
-              >
+              <button key={s.id} onClick={() => setSort(s.id)} className={sort === s.id ? "on" : ""}>
                 {s.label}
               </button>
             ))}
           </div>
-          <select className="input w-auto py-2" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
+          <div className="seg" aria-label="Status">
             {STATUSES.map((s) => (
-              <option key={s.id} value={s.id}>
+              <button key={s.id} onClick={() => setStatus(s.id)} className={status === s.id ? "on" : ""}>
                 {s.label}
-              </option>
+              </button>
             ))}
-          </select>
-          <div className="flex gap-1" aria-label="View">
+          </div>
+          <div className="seg ml-auto" aria-label="View">
             {(["list", "grid"] as const).map((v) => (
-              <button
-                key={v}
-                onClick={() => setView(v)}
-                className={`rounded-full px-3.5 py-1.5 text-sm capitalize transition ${view === v ? "bg-ink text-sheet" : "text-ink-2 hover:bg-panel hover:text-ink"}`}
-              >
-                {v}
+              <button key={v} onClick={() => setView(v)} className={view === v ? "on" : ""} aria-label={v}>
+                {v === "list" ? "☰ List" : "▦ Grid"}
               </button>
             ))}
           </div>
@@ -208,68 +177,75 @@ export function Home() {
         {error && <div className="mt-6 text-sm text-danger">Could not load tokens: {error}</div>}
 
         {view === "list" ? (
-          <div className="mt-8 overflow-x-auto">
+          <div className="mt-6 overflow-x-auto">
             <table className="tbl min-w-[820px] text-sm">
               <thead>
                 <tr>
-                  <th className="w-12">#</th>
+                  <th className="w-10">#</th>
                   <th>Token</th>
                   <th className="!text-right">Market cap</th>
-                  <th className="w-[26%]">Bonding curve</th>
+                  <th className="w-[28%]">Progress to 85 SOL</th>
                   <th className="!text-right">Last trade</th>
-                  <th className="!text-right">Age</th>
                   <th className="!text-right">Status</th>
                 </tr>
               </thead>
               <tbody>
-                {shown.map((t, i) => (
-                  <tr
-                    key={t.mint}
-                    onClick={() => navigate(`/t/${t.mint}`)}
-                    className={`cursor-pointer ${flash === t.mint ? "[&>td]:bg-panel-2" : ""}`}
-                  >
-                    <td className="font-mono text-xs text-muted">{i + 1}</td>
-                    <td>
-                      <div className="flex items-center gap-3">
-                        <TokenImage src={t.image} alt={t.symbol || "?"} className="h-10 w-10 shrink-0 rounded-full text-xs" />
-                        <div className="min-w-0">
-                          <div className="truncate font-medium text-ink">{t.name || "Unnamed"}</div>
-                          <div className="font-mono text-xs text-muted">${t.symbol || "???"}</div>
+                {shown.map((t, i) => {
+                  const hot = !!t.last_trade_at && Date.now() / 1000 - t.last_trade_at < 300;
+                  return (
+                    <tr
+                      key={t.mint}
+                      onClick={() => navigate(`/t/${t.mint}`)}
+                      className={`group cursor-pointer ${flash === t.mint ? "[&>td]:bg-panel-2" : ""}`}
+                    >
+                      <td className="font-mono text-xs text-muted">{i + 1}</td>
+                      <td>
+                        <div className="flex items-center gap-3">
+                          <TokenImage src={t.image} alt={t.symbol || "?"} className="h-11 w-11 shrink-0 rounded-[var(--radius-md)] text-xs shadow-[0_0_0_1px_var(--line)]" />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate font-semibold text-ink group-hover:text-accent">{t.name || "Unnamed"}</span>
+                              <span className="font-mono text-xs text-muted">${t.symbol || "???"}</span>
+                            </div>
+                            <div className="mt-0.5 font-mono text-[11px] text-muted">
+                              {short(t.mint)} · {timeAgo(t.created_at)}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="text-right font-mono">
-                      {solUsd ? (
-                        <>
-                          {fmtUsd(t.mcap_sol * solUsd)}
-                          <div className="text-xs text-muted">{fmtNum(t.mcap_sol)} SOL</div>
-                        </>
-                      ) : (
-                        `${fmtNum(t.mcap_sol)} SOL`
-                      )}
-                    </td>
-                    <td>
-                      <div className="flex items-center gap-3">
-                        <div className="flex-1">
-                          <ProgressBar value={t.progress} label={false} />
-                        </div>
-                        <span className="w-24 text-right font-mono text-xs text-ink-2">
-                          {t.status === "migrated" ? "graduated" : `${((t.real_sol / 1e9) || 0).toFixed(1)} / 85`}
+                      </td>
+                      <td className="text-right font-mono tabular-nums">
+                        <div className="text-[15px] text-ink">{solUsd ? fmtUsd(t.mcap_sol * solUsd) : `${fmtNum(t.mcap_sol)} SOL`}</div>
+                        {solUsd && <div className="text-[11px] text-muted">{fmtNum(t.mcap_sol)} SOL</div>}
+                      </td>
+                      <td>
+                        {t.status === "migrated" ? (
+                          <span className="font-mono text-xs text-ink-2">graduated · LP burned</span>
+                        ) : (
+                          <div className="flex items-center gap-3">
+                            <div className="flex-1">
+                              <SoftBar value={t.progress} />
+                            </div>
+                            <span className="w-12 text-right font-mono text-xs tabular-nums text-ink-2">{(t.progress * 100).toFixed(1)}%</span>
+                          </div>
+                        )}
+                      </td>
+                      <td className="text-right text-xs text-muted">
+                        <span className="inline-flex items-center gap-1.5">
+                          {hot && <span className="h-1.5 w-1.5 rounded-full bg-up" />}
+                          {t.last_trade_at ? timeAgo(t.last_trade_at) : "–"}
                         </span>
-                      </div>
-                    </td>
-                    <td className="text-right text-xs text-muted">{t.last_trade_at ? timeAgo(t.last_trade_at) : "–"}</td>
-                    <td className="text-right text-xs text-muted">{timeAgo(t.created_at)}</td>
-                    <td className="text-right">
-                      <StatusBadge status={t.status} />
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="text-right">
+                        <StatusBadge status={t.status} />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         ) : (
-          <div className="mt-8 grid gap-x-8 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map((t) => (
               <TokenCard key={t.mint} t={t} flash={flash === t.mint} />
             ))}
@@ -299,71 +275,31 @@ export function Home() {
   );
 }
 
-function Stat({
-  label,
-  value,
-  sub,
-  href,
-  to,
-  accent,
-}: {
-  label: string;
-  value: React.ReactNode;
-  sub?: string;
-  href?: string;
-  to?: string;
-  accent?: boolean;
-}) {
-  const cls = `group relative block overflow-hidden rounded-[14px] p-4 transition ${
-    accent ? "bg-on text-page" : "bg-tile text-on shadow-[inset_0_0_0_1px_var(--on-line)]"
-  } ${href || to ? "hover:-translate-y-0.5 hover:shadow-[inset_0_0_0_1px_var(--on-2)]" : ""}`;
-  const body = (
-    <>
-      <div className={`font-pixel text-[10.5px] uppercase tracking-[0.08em] ${accent ? "opacity-70" : "text-on-3"}`}>{label}</div>
-      <div className="mt-2.5 truncate font-mono text-[22px] leading-none">{value}</div>
-      {sub && <div className={`mt-2 truncate text-[11.5px] ${accent ? "opacity-70" : "text-on-3 group-hover:text-on-2"}`}>{sub}</div>}
-    </>
-  );
-  if (href)
-    return (
-      <a href={href} target="_blank" rel="noreferrer" className={cls}>
-        {body}
-      </a>
-    );
-  if (to)
-    return (
-      <Link to={to} className={cls}>
-        {body}
-      </Link>
-    );
-  return <div className={cls}>{body}</div>;
-}
-
 /** The bonding curve in pixels: one column per 3.4 SOL raised, its height the spot price
 (V0 + r)² / (V0·T0); columns the furthest token has passed are filled, its own one highlighted. */
 function PixelCurve({ featured }: { featured?: TokenRow }) {
   const COLS = 25;
-  const ROWS = 14;
+  const ROWS = 11;
   const V0 = 30;
   const R = 85;
   const price = (r: number) => (V0 + r) ** 2;
   const heights = Array.from({ length: COLS }, (_, c) => Math.max(1, Math.round((price(((c + 1) / COLS) * R) / price(R)) * ROWS)));
   const at = featured ? Math.min(COLS - 1, Math.floor(((featured.real_sol / 1e9) / R) * COLS)) : -1;
   return (
-    <div className="hidden lg:block">
+    <div>
       <div className="flex items-center justify-between">
         <span className="eyebrow-on">▸ The curve · price vs SOL raised</span>
         <span className="font-pixel text-[11px] uppercase text-hl">0% fee</span>
       </div>
-      <div className="relative mt-5">
-        <div className="grid h-[300px] items-end gap-[5px]" style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)` }}>
+      <div className="relative mt-4">
+        <div className="grid h-[190px] items-end gap-[4px]" style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)` }}>
           {heights.map((h, c) => (
-            <div key={c} className="flex h-full flex-col-reverse gap-[5px]">
+            <div key={c} className="flex h-full flex-col-reverse gap-[4px]">
               {Array.from({ length: ROWS }, (_, r) => (
                 <div
                   key={r}
                   className={`flex-1 ${
-                    r >= h ? "" : c === at ? "bg-hl" : c < at ? "bg-on" : "shadow-[inset_0_0_0_1px_var(--on-line)]"
+                    r >= h ? "" : c === at ? "animate-blink bg-hl" : c < at ? "bg-on" : "shadow-[inset_0_0_0_1px_var(--on-line)]"
                   }`}
                 />
               ))}
@@ -374,6 +310,111 @@ function PixelCurve({ featured }: { featured?: TokenRow }) {
       <div className="mt-3 flex justify-between font-mono text-xs text-on-2">
         <span>0 SOL</span>
         <span>85 SOL → Lean AMM, LP burned</span>
+      </div>
+    </div>
+  );
+}
+
+/** The pixel curve, and under it the token closest to graduation (links to it). */
+function FeaturedCurve({ featured, solUsd }: { featured?: TokenRow; solUsd: number | null }) {
+  return (
+    <div className="hidden lg:block">
+      <PixelCurve featured={featured} />
+      {featured && (
+        <Link to={`/t/${featured.mint}`} className="group mt-4 flex items-center gap-3 border-t border-on-line pt-3">
+          <span className="h-2.5 w-2.5 shrink-0 animate-blink bg-hl" />
+          <TokenImage src={featured.image} alt={featured.symbol || "?"} className="h-8 w-8 shrink-0 rounded-[6px] text-[10px]" />
+          <div className="min-w-0 flex-1 truncate text-[14px] text-on">
+            <span className="font-semibold group-hover:underline">{featured.name || "Unnamed"}</span>{" "}
+            <span className="font-mono text-xs text-on-3">${featured.symbol} · closest to graduation</span>
+          </div>
+          <div className="text-right font-mono text-[13px] text-on">
+            {(featured.progress * 100).toFixed(1)}%{" "}
+            <span className="text-on-3">· {solUsd ? fmtUsd(featured.mcap_sol * solUsd) : `${fmtNum(featured.mcap_sol)} SOL`}</span>
+          </div>
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** A smooth progress bar for dense rows. */
+function SoftBar({ value }: { value: number }) {
+  const pct = Math.max(0, Math.min(1, value)) * 100;
+  return (
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-panel-2">
+      <div className={`h-full rounded-full transition-all ${pct >= 90 ? "bg-up" : "bg-accent"}`} style={{ width: `${Math.max(pct, 2)}%` }} />
+    </div>
+  );
+}
+
+/** A few big numbers under the hero buttons, no boxes: volume when the Worker serves /api/stats. */
+function HeroFigures({ items, solUsd }: { items: TokenRow[]; solUsd: number | null }) {
+  const [s, setS] = useState<PlatformStats | null>(null);
+  usePoll(
+    async () => {
+      try {
+        setS(await api.stats());
+      } catch {}
+    },
+    60_000,
+    [],
+  );
+  const vol = s ? s.vol_curve_sol + s.vol_amm_min_sol : null;
+  const figs: [string, string, string?][] = [
+    ["0%", "fees, ever"],
+    vol !== null
+      ? [solUsd ? fmtUsd(vol * solUsd) : `${fmtNum(vol)} SOL`, "volume", "Bonding-curve trades exactly, plus Lean AMM swaps estimated from 30 s pool snapshots (a lower bound)"]
+      : [String(items.length), "tokens live"],
+    s ? [s.traders.toLocaleString(), "traders"] : [String(items.filter((x) => x.status === "migrated").length), "graduated"],
+    [String(THEOREMS_PROVEN), "theorems proven"],
+  ];
+  return (
+    <dl className="mt-8 flex flex-wrap gap-x-7 gap-y-3">
+      {figs.map(([v, k, title], i) => (
+        <div key={k} className={`${i ? "border-l border-on-line pl-7" : ""}`} title={title}>
+          <dt className="sr-only">{k}</dt>
+          <dd className={`font-display text-[26px] font-semibold leading-none tracking-tight tabular-nums ${i === 0 ? "text-hl" : "text-on"}`}>{v}</dd>
+          <div className="mt-1.5 text-[12px] text-on-3">{k}</div>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Full-width marquee under the hero: live trades first, then the tokens; pauses on hover. */
+function Ticker({ items, trades, solUsd }: { items: TokenRow[]; trades: Trade[]; solUsd: number | null }) {
+  const toks = [...items].sort((a, b) => b.mcap_sol - a.mcap_sol).slice(0, 16);
+  if (toks.length === 0 && trades.length === 0) return null;
+  const cells = (
+    <>
+      {trades.map((t) => (
+        <Link key={`${t.sig}-${t.ix_index}`} to={`/t/${t.mint}`} className="flex shrink-0 items-center gap-2 px-5 text-[13px]">
+          <span className={`rounded-[4px] px-1.5 py-0.5 font-pixel text-[10px] uppercase ${t.side === "buy" ? "bg-up/20 text-up" : "bg-down/20 text-down"}`}>{t.side}</span>
+          <span className="font-mono text-on">{fmtNum(t.sol / 1e9, 2)} SOL</span>
+          <span className="text-on-3">${t.symbol ?? short(t.mint)}</span>
+          <span className="text-on-line">/</span>
+        </Link>
+      ))}
+      {toks.map((t) => (
+        <Link key={t.mint} to={`/t/${t.mint}`} className="flex shrink-0 items-center gap-2.5 px-5 text-[13px] hover:text-on">
+          <TokenImage src={t.image} alt={t.symbol || "?"} className="h-6 w-6 shrink-0 rounded-[5px] text-[9px]" />
+          <span className="font-semibold text-on">${t.symbol || "???"}</span>
+          <span className="font-mono text-on-2">{solUsd ? fmtUsd(t.mcap_sol * solUsd) : `${fmtNum(t.mcap_sol)} SOL`}</span>
+          <span className={`font-mono text-xs ${t.status === "migrated" ? "text-hl" : "text-on-3"}`}>
+            {t.status === "migrated" ? "graduated" : `${(t.progress * 100).toFixed(0)}%`}
+          </span>
+        </Link>
+      ))}
+    </>
+  );
+  return (
+    <div className="group relative overflow-hidden border-y border-on-line bg-deep/40 py-3 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
+      <div className="animate-ticker flex w-max group-hover:[animation-play-state:paused]">
+        <div className="flex">{cells}</div>
+        <div className="flex" aria-hidden>
+          {cells}
+        </div>
       </div>
     </div>
   );

@@ -26,13 +26,13 @@ export function SlippageInput({ bps, setBps }: { bps: number; setBps: (n: number
           key={b}
           type="button"
           onClick={() => setBps(b)}
-          className={`px-2 py-0.5 font-mono ${bps === b ? "bg-brand text-white" : "hover:text-ink"}`}
+          className={`rounded-[5px] px-1.5 py-0.5 font-mono ${bps === b ? "bg-ink text-sheet" : "hover:text-ink"}`}
         >
           {b / 100}%
         </button>
       ))}
       <input
-        className="w-14 bg-sheet px-1.5 py-0.5 text-right font-mono text-ink shadow-[inset_0_0_0_1px_var(--line)]"
+        className="w-12 rounded-[5px] bg-panel px-1.5 py-0.5 text-right font-mono text-ink outline-none focus:shadow-[inset_0_0_0_1px_var(--accent)]"
         value={bps / 100}
         inputMode="decimal"
         onChange={(e) => {
@@ -116,124 +116,67 @@ export function TradePanel({
     }
   };
 
-  const presets =
-    side === "buy"
-      ? ["0.1", "0.5", "1", "5"]
-      : tokenBalance
-        ? [25, 50, 100].map((p) => formatTokens((tokenBalance * BigInt(p)) / 100n, 6).replace(/,/g, ""))
-        : [];
-
   const paySym = side === "buy" ? "SOL" : symbol;
   const getSym = side === "buy" ? symbol : "SOL";
   const payBal =
-    side === "buy" ? (solBalance !== null ? `${formatSol(solBalance, 4)}` : "—") : tokenBalance !== null ? formatTokens(tokenBalance, 2) : "—";
+    side === "buy" ? (solBalance !== null ? `${formatSol(solBalance, 4)} SOL` : "—") : tokenBalance !== null ? formatTokens(tokenBalance, 2) : "—";
   const receive =
     quote?.kind === "buy" ? formatTokens(quote.q.out, 2) : quote?.kind === "sell" ? formatSol(quote.q.gross, 6) : "";
   const atLeast =
-    quote?.kind === "buy" ? formatTokens(quote.q.minOut, 2) : quote?.kind === "sell" ? formatSol(quote.q.minOut, 6) : "—";
-  const flip = () => {
-    setSide((x) => (x === "buy" ? "sell" : "buy"));
+    quote?.kind === "buy" ? formatTokens(quote.q.minOut, 2) : quote?.kind === "sell" ? formatSol(quote.q.minOut, 6) : null;
+  const pick = (x: "buy" | "sell") => {
+    if (x === side) return;
+    setSide(x);
     setAmount("");
     setError(null);
   };
 
   return (
-    <div className="card">
-      <div className="flex items-center justify-between">
-        <div className="flex gap-1">
-          {(["buy", "sell"] as const).map((x) => (
-            <button
-              key={x}
-              onClick={() => side !== x && flip()}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold capitalize transition ${
-                side === x ? (x === "buy" ? "bg-ok text-white" : "bg-danger text-white") : "text-muted hover:bg-panel hover:text-ink"
-              }`}
-            >
-              {x}
-            </button>
-          ))}
-        </div>
-        <span className="text-xs text-muted">0% fee</span>
-      </div>
+    <div className="card !p-4">
+      <SideTabs side={side} onPick={pick} />
 
-      <div className="well mt-4 p-4">
-        <div className="flex justify-between text-xs text-muted">
+      <div className="well mt-3 p-3.5">
+        <div className="flex justify-between text-[11px] text-muted">
           <span>You pay</span>
-          <button
-            className="font-medium text-accent hover:underline"
-            onClick={() => {
-              if (side === "buy" && solBalance !== null) setAmount(formatSol(solBalance > 10_000_000n ? solBalance - 10_000_000n : 0n, 9).replace(/,/g, ""));
-              if (side === "sell" && tokenBalance !== null) setAmount(formatTokens(tokenBalance, 6).replace(/,/g, ""));
-            }}
-          >
-            Balance {payBal}
-          </button>
+          <span className="font-mono">Bal {payBal}</span>
         </div>
-        <div className="mt-2 flex items-center gap-3">
+        <div className="mt-1.5 flex items-center gap-3">
           <input
-            className="min-w-0 flex-1 bg-transparent font-display text-[28px] font-semibold text-ink outline-none placeholder:text-muted/60"
+            className="min-w-0 flex-1 bg-transparent font-display text-[26px] font-semibold text-ink outline-none placeholder:text-muted/50"
             inputMode="decimal"
             placeholder="0"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
           />
-          <span className="shrink-0 rounded-full bg-sheet px-3 py-1.5 text-sm font-semibold text-ink">{paySym}</span>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {presets.map((p, i) => (
-            <button
-              key={p + i}
-              className="rounded-full bg-sheet px-2.5 py-1 font-mono text-xs text-ink-2 hover:text-ink"
-              onClick={() => setAmount(p)}
-            >
-              {side === "buy" ? `${p} SOL` : `${[25, 50, 100][i]}%`}
-            </button>
-          ))}
+          <span className="shrink-0 rounded-full bg-sheet px-3 py-1 text-sm font-semibold text-ink shadow-[0_0_0_1px_var(--line)]">{paySym}</span>
         </div>
       </div>
+      <AmountPresets side={side} amount={amount} setAmount={setAmount} solBalance={solBalance} tokenBalance={tokenBalance} />
 
-      <div className="relative z-10 -my-2.5 flex justify-center">
-        <button
-          onClick={flip}
-          className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-brand text-white ring-4 ring-sheet hover:opacity-90"
-          aria-label="Switch buy and sell"
-        >
-          ⇅
-        </button>
+      <div className="mt-3 flex items-center justify-between rounded-[var(--radius-md)] px-1 text-sm">
+        <span className="text-muted">You receive</span>
+        <span className={`font-mono ${receive ? "text-ink" : "text-muted"}`}>
+          {receive || "0"} <span className="text-muted">{getSym}</span>
+        </span>
       </div>
 
-      <div className="well p-4">
-        <div className="text-xs text-muted">You receive (at least {atLeast})</div>
-        <div className="mt-2 flex items-center gap-3">
-          <div className={`min-w-0 flex-1 truncate font-display text-[28px] font-semibold ${receive ? "text-ink" : "text-muted/60"}`}>
-            {receive || "0"}
-          </div>
-          <span className="shrink-0 rounded-full bg-sheet px-3 py-1.5 text-sm font-semibold text-ink">{getSym}</span>
-        </div>
-      </div>
-
-      <div className="mt-4 space-y-1.5 text-sm">
+      <div className="mt-2 space-y-1 border-t border-line px-1 pt-2.5 text-xs">
         {quote?.kind === "error" && <div className="text-danger">{quote.msg}</div>}
-        {quote && quote.kind !== "error" && (
-          <>
-            <Row k="Price impact" v={`${(quote.q.priceImpact * 100).toFixed(2)}%`} />
-            <Row k="Platform fee" v="0" accent />
-          </>
-        )}
-        <div className="flex items-center justify-between">
+        {atLeast && <Row k="Minimum" v={`${atLeast} ${getSym}`} />}
+        {quote && quote.kind !== "error" && <Row k="Price impact" v={`${(quote.q.priceImpact * 100).toFixed(2)}%`} />}
+        <Row k="Fee" v="0%" accent />
+        <div className="flex items-center justify-between pt-0.5">
           <span className="text-muted">Slippage</span>
           <SlippageInput bps={bps} setBps={setBps} />
         </div>
         {quote?.kind === "buy" && quote.q.clamped && (
-          <div className="border-l-2 border-accent pl-3 text-xs text-ink-2">
+          <div className="mt-1.5 border-l-2 border-accent pl-3 text-ink-2">
             Only {formatSol(quote.q.eff, 4)} of {formatSol(quote.q.lamportsIn, 4)} SOL is left on the curve: you pay just that, and the
             rest stays in your wallet. If someone buys first you get what is left then, at your price limit.
           </div>
         )}
         {quote?.kind === "buy" && quote.q.completes && (
-          <div className="border-l-2 border-accent pl-3 text-xs text-ink-2">
-            This buy completes the curve; it can then be migrated to the Lean AMM.
-          </div>
+          <div className="mt-1.5 border-l-2 border-accent pl-3 text-ink-2">This buy completes the curve; it can then be migrated to the Lean AMM.</div>
         )}
       </div>
 
@@ -244,26 +187,126 @@ export function TradePanel({
         </a>
       )}
 
-      <button
-        className={`${side === "buy" ? "btn-primary" : "btn-danger"} mt-4 w-full rounded-[10px] py-3.5`}
+      <TradeButton
+        side={side}
+        busy={busy}
+        status={status}
         disabled={busy || (!!wallet.publicKey && (!quote || quote.kind === "error" || insufficient))}
         onClick={submit}
-      >
-        {busy ? (
-          <>
-            <Spinner /> {status}
-          </>
-        ) : !wallet.publicKey ? (
-          "Connect a wallet"
-        ) : insufficient ? (
-          "Insufficient balance"
-        ) : side === "buy" ? (
-          `Buy ${symbol}`
-        ) : (
-          `Sell ${symbol}`
-        )}
-      </button>
+        label={!wallet.publicKey ? "Connect a wallet" : insufficient ? "Insufficient balance" : `${side === "buy" ? "Buy" : "Sell"} ${symbol}`}
+      />
     </div>
+  );
+}
+
+/** Buy / Sell as two halves of one track. */
+export function SideTabs({ side, onPick }: { side: "buy" | "sell"; onPick: (s: "buy" | "sell") => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-md)] bg-panel p-1">
+      {(["buy", "sell"] as const).map((x) => (
+        <button
+          key={x}
+          onClick={() => onPick(x)}
+          className={`rounded-[8px] py-2 text-sm font-semibold capitalize transition ${
+            side === x ? (x === "buy" ? "bg-up text-white shadow-sm" : "bg-down text-white shadow-sm") : "text-muted hover:text-ink"
+          }`}
+        >
+          {x}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const BUY_PRESETS = ["0.1", "0.5", "1", "5"];
+const SELL_PCTS = [10, 25, 50, 100];
+const plain = (s: string) => s.replace(/,/g, "");
+
+/** One-tap amounts: SOL sizes for a buy, a share of the balance for a sell. */
+export function AmountPresets({
+  side,
+  amount,
+  setAmount,
+  solBalance,
+  tokenBalance,
+}: {
+  side: "buy" | "sell";
+  amount: string;
+  setAmount: (s: string) => void;
+  solBalance: bigint | null;
+  tokenBalance: bigint | null;
+}) {
+  const opts =
+    side === "buy"
+      ? BUY_PRESETS.map((p) => ({ label: `${p} SOL`, value: p, ok: solBalance === null || parseUnitsSafe(p, 9) <= solBalance }))
+      : SELL_PCTS.map((p) => ({
+          label: p === 100 ? "Max" : `${p}%`,
+          value: tokenBalance ? plain(formatTokens((tokenBalance * BigInt(p)) / 100n, 6)) : "",
+          ok: !!tokenBalance && tokenBalance > 0n,
+        }));
+  return (
+    <div className="mt-2 grid grid-cols-4 gap-1.5">
+      {opts.map((o) => {
+        const on = !!o.value && plain(amount) === o.value;
+        return (
+          <button
+            key={o.label}
+            type="button"
+            disabled={!o.ok}
+            onClick={() => setAmount(o.value)}
+            className={`rounded-[8px] py-1.5 font-mono text-xs transition disabled:cursor-not-allowed disabled:opacity-40 ${
+              on
+                ? side === "buy"
+                  ? "bg-up/15 text-up shadow-[inset_0_0_0_1px_var(--up)]"
+                  : "bg-down/15 text-down shadow-[inset_0_0_0_1px_var(--down)]"
+                : "bg-panel text-ink-2 hover:bg-panel-2 hover:text-ink"
+            }`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function parseUnitsSafe(v: string, d: number): bigint {
+  try {
+    return parseUnits(v, d);
+  } catch {
+    return 0n;
+  }
+}
+
+export function TradeButton({
+  side,
+  busy,
+  status,
+  disabled,
+  onClick,
+  label,
+}: {
+  side: "buy" | "sell";
+  busy: boolean;
+  status: string;
+  disabled: boolean;
+  onClick: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      className={`btn mt-4 w-full py-3.5 text-[15px] text-white hover:opacity-90 ${side === "buy" ? "bg-up" : "bg-down"}`}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {busy ? (
+        <>
+          <Spinner /> {status}
+        </>
+      ) : (
+        label
+      )}
+    </button>
   );
 }
 

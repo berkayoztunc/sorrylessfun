@@ -31,12 +31,12 @@ export function TokenImage({ src, alt, className = "" }: { src: string | null | 
 
 export function StatusBadge({ status }: { status: TokenRow["status"] }) {
   const styles: Record<string, string> = {
-    trading: "text-ok before:bg-ok",
-    complete: "text-warn before:bg-warn",
-    migrated: "text-accent before:bg-accent",
+    trading: "text-ok before:bg-ok bg-ok/10",
+    complete: "text-warn before:bg-warn bg-warn/10",
+    migrated: "text-accent before:bg-accent bg-accent/10",
   };
   const text: Record<string, string> = { trading: "Bonding", complete: "Ready to migrate", migrated: "On Lean AMM" };
-  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium before:inline-block before:h-1.5 before:w-1.5 before:rounded-full ${styles[status]}`}>{text[status]}</span>;
+  return <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium before:inline-block before:h-1.5 before:w-1.5 before:rounded-full ${styles[status]}`}>{text[status]}</span>;
 }
 
 export function TokenCard({ t, flash }: { t: TokenRow; flash?: boolean }) {
@@ -44,9 +44,9 @@ export function TokenCard({ t, flash }: { t: TokenRow; flash?: boolean }) {
   return (
     <Link
       to={`/t/${t.mint}`}
-      className={`group -mx-3 flex gap-4 rounded-[14px] px-3 py-4 transition hover:bg-panel ${flash ? "bg-panel-2" : ""}`}
+      className={`group flex gap-4 rounded-[var(--radius-lg)] bg-sheet p-4 shadow-(--card-shadow) transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_var(--accent),0_12px_28px_-16px_rgba(0,2,253,0.35)] ${flash ? "bg-panel-2" : ""}`}
     >
-      <TokenImage src={t.image} alt={t.symbol || t.name || "?"} className="h-20 w-20 shrink-0 rounded-[12px]" />
+      <TokenImage src={t.image} alt={t.symbol || t.name || "?"} className="h-20 w-20 shrink-0 rounded-[var(--radius-md)] transition group-hover:scale-[1.03]" />
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
